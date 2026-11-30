@@ -68,6 +68,8 @@
     const b = e.target.closest('button[data-k]'); if (!b) return; const k = +b.dataset.k;
     if (sel === k) { sel = 0; flash = k; clearTimeout(flashT); flashT = setTimeout(() => { flash = 0; paintBtns(); }, 1200); }
     else { sel = k; flash = 0; }
+    // واکنش تپ/هوا همان لحظه برای همه اجرا شود؛ انتخاب فقط ظاهر دکمه را نگه می‌دارد.
+    sk.emit('signal', k);
     paintBtns();
   });
   emo.addEventListener('click', e => {
@@ -84,16 +86,15 @@
   msgPick.addEventListener('click', e => { const b=e.target.closest('button[data-i]'); if(!b)return; msgPick.style.display='none'; if(Date.now()<msgCd)return; msgCd=Date.now()+3000; sk.emit('preset',+b.dataset.i); });
   document.addEventListener('pointerdown', e => { if (pick.style.display === 'flex' && !e.target.closest('#sgPick,#sgEmo')) pick.style.display = 'none'; if(msgPick.style.display==='grid'&&!e.target.closest('#sgMsgPick,#sgMsgBtn'))msgPick.style.display='none'; }, true);
 
-  /* دکمه‌ها را دقیقاً کنار دکمهٔ موزیک و لب‌به‌لب کارت‌ها می‌چینیم */
+  /* ایموجی کنار موزیک؛ دکمه‌های تپ/هوا/پیام در فضای بالای دست کارت‌ها، دور از کادر اسم */
   function place() {
     const mb = $$('musicBar'); let bottom = 74, left = 52;
     if (mb) { const r = mb.getBoundingClientRect(); if (r.width) { bottom = innerHeight - r.bottom; left = r.right + 6; } }
     emo.style.left = left + 'px'; emo.style.bottom = bottom + 'px';
-    let bb = bottom;
-    const ex = $$('ex'); // دکمهٔ «برگشت/خروج» حکم گوشهٔ پایین-راست است؛ اگر روی هم افتادند، گزینه‌ها را بالای آن می‌گذاریم
-    if (ex && ex.offsetWidth) { const x = ex.getBoundingClientRect(), top = innerHeight - bottom - 36; if (x.bottom > top && x.top < innerHeight - bottom && x.right > innerWidth - 170) bb = innerHeight - x.top + 4; }
-    box.style.right = '8px'; box.style.bottom = bb + 'px';
-    msgPick.style.right='8px'; msgPick.style.bottom=(bb+44)+'px';
+    const hand = $$('hand'); let bb = 112, right = 8;
+    if (hand) { const r = hand.getBoundingClientRect(); if (r.width && r.top > 0) { bb = Math.max(8, innerHeight - r.top + 8); right = Math.max(8, innerWidth - r.right); } }
+    box.style.right = right + 'px'; box.style.bottom = bb + 'px';
+    msgPick.style.right = right + 'px'; msgPick.style.bottom = (bb + 44) + 'px';
     pick.style.left = Math.max(4, left - 6) + 'px'; pick.style.bottom = (bottom + 42) + 'px';
   }
   const playing = () => { if (!hasSt()) return false; return GAME === 'mf' ? !!(st.g && (st.g.phase === 'play' || st.g.phase === 'trick')) : (st.ph === 'play' || st.ph === 'tr'); };
@@ -117,10 +118,10 @@
 
   /* ---------- نمایش برای همه ---------- */
   function seatEl(seat) {
-    if (!hasSt()) return null; const rel = (((seat - (st.me | 0)) % 4) + 4) % 4;
+    if (!hasSt()) return null; const rel = st.isSpec ? (seat | 0) : (((seat - (st.me | 0)) % 4) + 4) % 4;
     return GAME === 'mf' ? document.querySelector('#tbl .st.p' + rel) : $$('s' + rel);
   }
-  const relOf = seat => (((seat - (hasSt() ? (st.me | 0) : 0)) % 4) + 4) % 4;
+  const relOf = seat => hasSt() && st.isSpec ? (seat | 0) : (((seat - (hasSt() ? (st.me | 0) : 0)) % 4) + 4) % 4;
   const chips = {};
   function chip(seat, html, cls, life, color) {
     const el = seatEl(seat); if (!el) return;
@@ -170,5 +171,5 @@
   sk.on('tphv', d => { try { if (d) showSig(d.s | 0, d.k | 0); } catch (e) { } });
 
   /* برداشتن علامت انتخاب‌شده هنگام انداختن کارت (فقط یک بار) */
-  window.SGN = { take() { const k = sel; if (k) { sel = 0; flash = 0; paintBtns(); } return k; } };
+  window.SGN = { take() { if (sel) { sel = 0; flash = 0; paintBtns(); } return 0; } };
 })();
