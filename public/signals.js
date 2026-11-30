@@ -7,10 +7,11 @@
   const GAME = (typeof PAGE_GAME !== 'undefined') ? PAGE_GAME : (location.pathname.indexOf('fiskoot') >= 0 ? 'fk' : 'mf');
   if (GAME !== 'mf' && GAME !== 'fk') return;
   const EMO = ['🤬', '😭', '😂', '👏', '🤝', '♠️', '💣'];
+  const PRESET = ['😂 ترکیدم از خنده!','🔥 چه بازی‌ای!','👏 آفرین!','😵 گیج شدم!','❤️ دمت گرم!','👀 حواسم به توست!','🤯 این دیگه چی بود؟','🥳 بازی عالیه!','🫠 تسلیم نشدم!','🎯 چه حرکت خوبی!'];
   const $$ = id => document.getElementById(id);
   const hasSt = () => typeof st !== 'undefined' && st;
   const TXT = { 1: ['تپ', 'من ازین دارم بیا'], 2: ['هوا', 'ازین ندارم'] };
-  let sel = 0, cdUntil = 0, flash = 0, flashT = 0;
+  let sel = 0, cdUntil = 0, flash = 0, flashT = 0, msgCd = 0;
 
   const css = document.createElement('style');
   css.textContent = `
@@ -26,9 +27,17 @@
   #sgBox small{display:block;font-size:8.5px;opacity:.85;white-space:nowrap}
   #sgBox button.on1{border-color:#6fb7ff;background:#102a4bdd;box-shadow:0 0 8px #4a9bff88}
   #sgBox button.on2{border-color:#f0b64a;background:#3a2c0bdd;box-shadow:0 0 8px #f0b64a88}
+  #sgBox #sgMsgBtn{min-width:52px;border-color:#c5b7ff88;background:#171c32dd;color:#e8e3ff}
+  #sgMsgPick{position:fixed;display:none;z-index:85;max-width:92vw;grid-template-columns:repeat(2,minmax(120px,1fr));gap:4px;padding:7px;background:#071c18f5;border:1px solid #f0b64a88;border-radius:14px;box-shadow:0 5px 20px #000a;direction:rtl}
+  #sgMsgPick button{font:inherit;font-size:11px;line-height:1.35;white-space:normal;padding:7px 8px;border:1px solid #ffffff22;border-radius:9px;background:#ffffff0b;color:#fff}
+  #sgMsgPick button:active{background:#ffffff25}
   .sgC{position:fixed;z-index:80;display:flex;gap:4px;align-items:center;pointer-events:none;direction:rtl;transform:translateX(-50%)}
   .sgI{font-size:26px;line-height:1;filter:drop-shadow(0 2px 4px #000b);animation:sgIn .25s ease-out,sgOut .6s ease-in var(--d) forwards}
   .sgT{font-size:12px;font-weight:800;line-height:1;padding:4px 9px;border-radius:10px;background:#000c;border:1px solid var(--c);color:var(--c);animation:sgIn .25s ease-out,sgOut .5s ease-in var(--d) forwards;direction:rtl;white-space:nowrap}
+  .sgMsg{font-size:11px;font-weight:700;line-height:1.35;padding:4px 8px;border-radius:9px;background:#071c18ed;border:1px solid #c5b7ff88;color:#f1edff;white-space:nowrap;animation:sgMsgFade 3s ease both}
+  @keyframes sgMsgFade{0%{opacity:0;transform:scale(.98)}8%{opacity:1;transform:scale(1)}82%{opacity:1}100%{opacity:0}}
+  #sgSpecMsg{position:fixed;z-index:81;left:50%;top:calc(180px + env(safe-area-inset-top,0px));transform:translateX(-50%);pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:4px;max-width:90vw}
+  #sgSpecMsg .sgMsg{white-space:normal;text-align:center;max-width:90vw}
   @keyframes sgIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
   @keyframes sgOut{to{opacity:0}}
   .sgRing{position:fixed;z-index:40;width:46px;height:46px;border-radius:50%;border:2px solid #7cc0ff;box-shadow:0 0 10px #4a9bff88,inset 0 0 8px #4a9bff55;pointer-events:none;opacity:0;animation:sgRing 1.5s ease-out var(--dl) forwards}
@@ -42,18 +51,21 @@
   const pick = document.createElement('div'); pick.id = 'sgPick';
   pick.innerHTML = EMO.map((e, i) => `<button data-k="${i}">${e}</button>`).join('');
   const box = document.createElement('div'); box.id = 'sgBox';
-  box.innerHTML = '<button data-k="1"></button><button data-k="2"></button>';
+  box.innerHTML = '<button data-k="1"></button><button data-k="2"></button><button id="sgMsgBtn" type="button">💬<small>پیام</small></button>';
+  const msgPick = document.createElement('div'); msgPick.id = 'sgMsgPick'; msgPick.innerHTML = PRESET.map((t,i)=>`<button data-i="${i}">${t}</button>`).join(''); document.body.appendChild(msgPick);
+  const specMsg = document.createElement('div'); specMsg.id='sgSpecMsg'; document.body.appendChild(specMsg);
   document.body.append(emo, pick, box);
 
   function paintBtns() {
-    box.querySelectorAll('button').forEach(b => {
+    box.querySelectorAll('button[data-k]').forEach(b => {
       const k = +b.dataset.k, on = sel === k, fl = flash === k;
       b.className = on ? 'on' + k : '';
       b.innerHTML = `<b>${TXT[k][0]}</b><small>${on ? 'انتخاب شد ✓' : fl ? 'لغو' : TXT[k][1]}</small>`;
     });
   }
   box.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return; const k = +b.dataset.k;
+    if (e.target.closest('#sgMsgBtn')) { if (Date.now() < msgCd) return; msgPick.style.display = msgPick.style.display === 'grid' ? 'none' : 'grid'; place(); return; }
+    const b = e.target.closest('button[data-k]'); if (!b) return; const k = +b.dataset.k;
     if (sel === k) { sel = 0; flash = k; clearTimeout(flashT); flashT = setTimeout(() => { flash = 0; paintBtns(); }, 1200); }
     else { sel = k; flash = 0; }
     paintBtns();
@@ -69,7 +81,8 @@
     cdUntil = Date.now() + 1300; emo.classList.add('sgcd'); setTimeout(() => emo.classList.remove('sgcd'), 1300);
     sk.emit('react', +b.dataset.k);
   });
-  document.addEventListener('pointerdown', e => { if (pick.style.display === 'flex' && !e.target.closest('#sgPick,#sgEmo')) pick.style.display = 'none'; }, true);
+  msgPick.addEventListener('click', e => { const b=e.target.closest('button[data-i]'); if(!b)return; msgPick.style.display='none'; if(Date.now()<msgCd)return; msgCd=Date.now()+3000; sk.emit('preset',+b.dataset.i); });
+  document.addEventListener('pointerdown', e => { if (pick.style.display === 'flex' && !e.target.closest('#sgPick,#sgEmo')) pick.style.display = 'none'; if(msgPick.style.display==='grid'&&!e.target.closest('#sgMsgPick,#sgMsgBtn'))msgPick.style.display='none'; }, true);
 
   /* دکمه‌ها را دقیقاً کنار دکمهٔ موزیک و لب‌به‌لب کارت‌ها می‌چینیم */
   function place() {
@@ -80,17 +93,24 @@
     const ex = $$('ex'); // دکمهٔ «برگشت/خروج» حکم گوشهٔ پایین-راست است؛ اگر روی هم افتادند، گزینه‌ها را بالای آن می‌گذاریم
     if (ex && ex.offsetWidth) { const x = ex.getBoundingClientRect(), top = innerHeight - bottom - 36; if (x.bottom > top && x.top < innerHeight - bottom && x.right > innerWidth - 170) bb = innerHeight - x.top + 4; }
     box.style.right = '8px'; box.style.bottom = bb + 'px';
+    msgPick.style.right='8px'; msgPick.style.bottom=(bb+44)+'px';
     pick.style.left = Math.max(4, left - 6) + 'px'; pick.style.bottom = (bottom + 42) + 'px';
   }
   const playing = () => { if (!hasSt()) return false; return GAME === 'mf' ? !!(st.g && (st.g.phase === 'play' || st.g.phase === 'trick')) : (st.ph === 'play' || st.ph === 'tr'); };
   function upd() {
-    const inG = document.body.classList.contains('ingame') && hasSt() && !st.isSpec;
-    emo.style.display = inG ? 'block' : 'none';
-    if (!inG) pick.style.display = 'none';
-    const pl = inG && playing();
-    box.style.display = pl ? 'flex' : 'none';
+    const inG = document.body.classList.contains('ingame') && hasSt();
+    const player = inG && !st.isSpec;
+    const phase = GAME==='mf' ? (st.g && st.g.phase) : st.ph;
+    const msgAllowed = inG && !['intro','count','countdown','deal'].includes(phase);
+    emo.style.display = msgAllowed ? 'block' : 'none';
+    if (!msgAllowed) pick.style.display = 'none';
+    const pl = player && playing();
+    box.style.display = msgAllowed ? 'flex' : 'none';
+    box.querySelectorAll('button[data-k]').forEach(b=>b.style.display=pl?'':'none');
+    const mb=box.querySelector('#sgMsgBtn'); if(mb)mb.style.display=msgAllowed?'':'none';
     if (!pl && sel) { sel = 0; }
     if (pl || sel === 0) paintBtns();
+    if (!msgAllowed) msgPick.style.display='none';
     if (inG) place();
   }
   setInterval(upd, 500); window.addEventListener('resize', upd); upd();
@@ -117,8 +137,9 @@
     c.appendChild(it);
     setTimeout(() => { it.remove(); if (!c.children.length) c.remove(); }, life);
   }
-  function showEmoji(seat, k) {
+  function showEmoji(seat, k, name) {
     if (!EMO[k]) return;
+    if (seat < 0) { const el=document.createElement('div');el.className='sgMsg';el.textContent=(name||'تماشاچی')+' '+EMO[k];specMsg.appendChild(el);setTimeout(()=>el.remove(),4000);return; }
     const old = chips[seat]; if (old) old.querySelectorAll('.sgI').forEach(x => x.remove());
     chip(seat, EMO[k], 'sgI', 4000);
   }
@@ -133,13 +154,19 @@
     if (k === 1) { mk('sgRing', 0, { '--dx': vx * .45 + 'px', '--dy': vy * .45 + 'px' }); mk('sgRing', .3, { '--dx': vx * .45 + 'px', '--dy': vy * .45 + 'px' }); }
     else { const a = Math.atan2(vy, vx) + 'rad', dist = Math.min(d * .7, 170) + 'px'; mk('sgBeam', 0, { '--a': a, '--dist': dist }); mk('sgBeam', .18, { '--a': a, '--dist': dist }); }
   }
+  function showPreset(d) {
+    const t=PRESET[d.phrase|0]; if(!t)return;
+    if(d.seat<0){const el=document.createElement('div');el.className='sgMsg';el.textContent=(d.name||'تماشاچی')+' · '+t;specMsg.appendChild(el);setTimeout(()=>el.remove(),3000);return;}
+    const old=chips[d.seat];if(old)old.querySelectorAll('.sgMsg').forEach(x=>x.remove());chip(d.seat,t,'sgMsg',3000);
+  }
   function showSig(seat, k) {
     if (k !== 1 && k !== 2) return;
     const old = chips[seat]; if (old) old.querySelectorAll('.sgT').forEach(x => x.remove());
     chip(seat, TXT[k][0], 'sgT', 3000, k === 1 ? '#7cc0ff' : '#ffd76a');
     fx(seat, k);
   }
-  sk.on('react', d => { try { if (d) showEmoji(d.s | 0, d.k | 0); } catch (e) { } });
+  sk.on('react', d => { try { if (d) showEmoji(d.s | 0, d.k | 0, d.n); } catch (e) { } });
+  sk.on('presetMsg', d => { try { if(d)showPreset(d); } catch(e){} });
   sk.on('tphv', d => { try { if (d) showSig(d.s | 0, d.k | 0); } catch (e) { } });
 
   /* برداشتن علامت انتخاب‌شده هنگام انداختن کارت (فقط یک بار) */
