@@ -169,23 +169,21 @@ module.exports = function (io) {
       if (av.length > 7000) av = '';
       r.seats[i].av = av || undefined; send(r);
     });
-    so.on('signal', k => {
+    so.on('signal', (k, ack) => {
       const r = R(), i = r ? seatOf(r, tk()) : -1; k = k | 0;
-      if (!r || i < 0 || (r.phase !== 'play' && r.phase !== 'tr') || (k !== 1 && k !== 2)) return;
-      const now = Date.now(), last = r.msgCooldown.get('sig:' + so.id) || 0; if (now - last < 1000) return; r.msgCooldown.set('sig:' + so.id, now);
-      ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('tphv', { s: i, k }); });
+      let ok = !!(r && i >= 0 && (r.phase === 'play' || r.phase === 'tr') && (k === 1 || k === 2));
+      if (ok) { const now = Date.now(), last = r.msgCooldown.get('sig:' + so.id) || 0; if (now - last < 1000) ok = false; else { r.msgCooldown.set('sig:' + so.id, now); ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('tphv', { s: i, k }); }); } }
+      if (typeof ack === 'function') ack({ ok });
     });
-    so.on('react', k => {
-      const r = R(), i = r ? seatOf(r, tk()) : -1, isSpec = !!(r && so.data && so.data.spec && r.spec.has(so.id)); k = k | 0; if (!r || (i < 0 && !isSpec) || k < 0 || k > 6) return;
-      const now = Date.now(), key = isSpec ? so.id : r.seats[i], last = isSpec ? (r.msgCooldown.get('rx:'+so.id) || 0) : (key.lr || 0); if (now - last < 1200) return; if (isSpec) r.msgCooldown.set('rx:'+so.id, now); else key.lr = now;
-      const name = isSpec ? (r.specNames.get(so.id) || 'تماشاچی') : (r.seats[i].name || 'بازیکن');
-      ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('react', { s: isSpec ? -1 : i, k, n: name, spectator: isSpec }); });
+    so.on('react', (k, ack) => {
+      const r = R(), i = r ? seatOf(r, tk()) : -1, isSpec = !!(r && so.data && so.data.spec && r.spec.has(so.id)); k = k | 0; let ok = !!(r && (i >= 0 || isSpec) && k >= 0 && k <= 6);
+      if (ok) { const now = Date.now(), key = isSpec ? so.id : r.seats[i], last = isSpec ? (r.msgCooldown.get('rx:'+so.id) || 0) : (key.lr || 0); if (now - last < 1200) ok = false; else { if (isSpec) r.msgCooldown.set('rx:'+so.id, now); else key.lr = now; const name = isSpec ? (r.specNames.get(so.id) || 'تماشاچی') : (r.seats[i].name || 'بازیکن'); ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('react', { s: isSpec ? -1 : i, k, n: name, spectator: isSpec }); }); } }
+      if (typeof ack === 'function') ack({ ok });
     });
-    so.on('preset', k => {
-      const r = R(), i = r ? seatOf(r, tk()) : -1, isSpec = !!(r && so.data && so.data.spec && r.spec.has(so.id)); k = k | 0; if (!r || (i < 0 && !isSpec) || k < 0 || k > 9) return;
-      const now = Date.now(), last = r.msgCooldown.get(so.id) || 0; if (now - last < 3000) return; r.msgCooldown.set(so.id, now);
-      const name = isSpec ? (r.specNames.get(so.id) || 'تماشاچی') : (r.seats[i].name || 'بازیکن');
-      ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('presetMsg', { seat: isSpec ? -1 : i, name, phrase: k, spectator: isSpec }); });
+    so.on('preset', (k, ack) => {
+      const r = R(), i = r ? seatOf(r, tk()) : -1, isSpec = !!(r && so.data && so.data.spec && r.spec.has(so.id)); k = k | 0; let ok = !!(r && (i >= 0 || isSpec) && k >= 0 && k <= 9);
+      if (ok) { const now = Date.now(), last = r.msgCooldown.get(so.id) || 0; if (now - last < 3000) ok = false; else { r.msgCooldown.set(so.id, now); const name = isSpec ? (r.specNames.get(so.id) || 'تماشاچی') : (r.seats[i].name || 'بازیکن'); ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('presetMsg', { seat: isSpec ? -1 : i, name, phrase: k, spectator: isSpec }); }); } }
+      if (typeof ack === 'function') ack({ ok });
     });
     so.on('swap', j => {
       const r = R(), i = r ? seatOf(r, tk()) : -1; j = j | 0;
