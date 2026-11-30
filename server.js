@@ -29,14 +29,15 @@ io.on('connection', s => {
     if (i < 0) return s.emit('err', 'اتاق پر است؛ همه‌ی صندلی‌ها آدم هستند.');
     s.data.code = c;
   };
-  s.on('watch', ({ code } = {}) => {
+  s.on('watch', ({ code, name } = {}) => {
     code = String(code || '').toUpperCase().trim();
     const r = rooms[code];
     if (!r || ended(r)) return s.emit('expired', expiredMessage);
-    s.data.code = code; r.watch(s.id);
+    s.data.code = code; r.watch(s.id, String(name || 'تماشاچی').slice(0, 14));
   });
   s.on('av', av => { const r = R(); r && r.setAv(s.id, av); });
   s.on('react', k => { const r = R(); r && r.react(s.id, k | 0); });
+  s.on('preset', k => { const r = R(); r && r.preset(s.id, k | 0); });
   s.on('swap', j => { const r = R(); r && r.swap(s.id, j | 0); });
   s.on('swapAns', ok => { const r = R(); r && r.swapAns(s.id, !!ok); });
   s.on('preview', code => {
