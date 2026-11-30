@@ -126,6 +126,13 @@ class Room {
     k = k | 0; if (k !== 1 && k !== 2) return;
     this._ids().forEach(id => this.io.to(id).emit('tphv', { s: i, k }));
   }
+  announceSignal(sid, k) { // اجرای فوری تپ/هوا؛ بدون تغییر در منطق کارت و نوبت
+    const i = this.seatOf(sid); if (i < 0 || !this.g || (this.g.phase !== 'play' && this.g.phase !== 'trick')) return;
+    k = k | 0; if (k !== 1 && k !== 2) return;
+    const now = Date.now(), last = this.msgCooldown.get('sig:' + sid) || 0;
+    if (now - last < 1000) return; this.msgCooldown.set('sig:' + sid, now);
+    this.signal(i, k);
+  }
   react(sid, k) {
     const i = this.seatOf(sid), isSpec = i < 0 && this.spec.has(sid); if (i < 0 && !isSpec || !(k >= 0 && k < 7)) return;
     const key = isSpec ? sid : this.seats[i], now = Date.now(), last = isSpec ? (this.msgCooldown.get('rx:'+sid) || 0) : (key.lr || 0); if (now - last < 1200) return; if (isSpec) this.msgCooldown.set('rx:'+sid, now); else key.lr = now;
