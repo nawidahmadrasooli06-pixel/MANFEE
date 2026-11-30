@@ -72,6 +72,7 @@ const T = (() => {
     const tblKey = tblNew.replace(/ style="animation-delay:-\d+ms"/g, '');
     if (tblKey !== tblHtml) { tblHtml = tblKey; $('#tbl').innerHTML = tblNew; }
     if (window.SOC) SOC.afterDraw(st);
+    if (window.VIPOpening) VIPOpening.update(g.phase);
     if (sel != null && !g.hand.includes(sel)) sel = null;
     if (!drag) {
       const handNew = g.hand.filter(c => c != pending).map((c, i) => `<span data-c="${c}" style="--i:${i}" class="${g.phase == 'deal' ? 'dl' : ''} ${sel == c ? 'sel' : ''}">${cd(c, my && !g.legal.includes(c) ? 'dim' : '')}</span>`).join('');
