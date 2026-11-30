@@ -169,6 +169,12 @@ module.exports = function (io) {
       if (av.length > 7000) av = '';
       r.seats[i].av = av || undefined; send(r);
     });
+    so.on('signal', k => {
+      const r = R(), i = r ? seatOf(r, tk()) : -1; k = k | 0;
+      if (!r || i < 0 || (r.phase !== 'play' && r.phase !== 'tr') || (k !== 1 && k !== 2)) return;
+      const now = Date.now(), last = r.msgCooldown.get('sig:' + so.id) || 0; if (now - last < 1000) return; r.msgCooldown.set('sig:' + so.id, now);
+      ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('tphv', { s: i, k }); });
+    });
     so.on('react', k => {
       const r = R(), i = r ? seatOf(r, tk()) : -1, isSpec = !!(r && so.data && so.data.spec && r.spec.has(so.id)); k = k | 0; if (!r || (i < 0 && !isSpec) || k < 0 || k > 6) return;
       const now = Date.now(), key = isSpec ? so.id : r.seats[i], last = isSpec ? (r.msgCooldown.get('rx:'+so.id) || 0) : (key.lr || 0); if (now - last < 1200) return; if (isSpec) r.msgCooldown.set('rx:'+so.id, now); else key.lr = now;
