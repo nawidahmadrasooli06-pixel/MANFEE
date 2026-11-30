@@ -117,27 +117,27 @@ class Room {
   }
   preset(sid, phrase) {
     const i = this.seatOf(sid), isSpec = i < 0 && this.spec.has(sid); if (i < 0 && !isSpec) return;
-    phrase = phrase | 0; if (phrase < 0 || phrase > 9) return;
-    const now = Date.now(), last = this.msgCooldown.get(sid) || 0; if (now - last < 3000) return; this.msgCooldown.set(sid, now);
+    phrase = phrase | 0; if (phrase < 0 || phrase > 9) return false;
+    const now = Date.now(), last = this.msgCooldown.get(sid) || 0; if (now - last < 3000) return false; this.msgCooldown.set(sid, now);
     const name = isSpec ? (this.specNames.get(sid) || 'تماشاچی') : (this.seats[i].name || 'بازیکن');
-    this._ids().forEach(id => this.io.to(id).emit('presetMsg', { seat: isSpec ? -1 : i, name, phrase, spectator: isSpec }));
+    this._ids().forEach(id => this.io.to(id).emit('presetMsg', { seat: isSpec ? -1 : i, name, phrase, spectator: isSpec })); return true;
   }
   signal(i, k) { // 1=تپ 2=هوا؛ هر مقدار دیگری نادیده گرفته می‌شود
-    k = k | 0; if (k !== 1 && k !== 2) return;
-    this._ids().forEach(id => this.io.to(id).emit('tphv', { s: i, k }));
+    k = k | 0; if (k !== 1 && k !== 2) return false;
+    this._ids().forEach(id => this.io.to(id).emit('tphv', { s: i, k })); return true;
   }
   announceSignal(sid, k) { // اجرای فوری تپ/هوا؛ بدون تغییر در منطق کارت و نوبت
-    const i = this.seatOf(sid); if (i < 0 || !this.g || (this.g.phase !== 'play' && this.g.phase !== 'trick')) return;
-    k = k | 0; if (k !== 1 && k !== 2) return;
+    const i = this.seatOf(sid); if (i < 0 || !this.g || (this.g.phase !== 'play' && this.g.phase !== 'trick')) return false;
+    k = k | 0; if (k !== 1 && k !== 2) return false;
     const now = Date.now(), last = this.msgCooldown.get('sig:' + sid) || 0;
-    if (now - last < 1000) return; this.msgCooldown.set('sig:' + sid, now);
-    this.signal(i, k);
+    if (now - last < 1000) return false; this.msgCooldown.set('sig:' + sid, now);
+    return this.signal(i, k);
   }
   react(sid, k) {
-    const i = this.seatOf(sid), isSpec = i < 0 && this.spec.has(sid); if (i < 0 && !isSpec || !(k >= 0 && k < 7)) return;
-    const key = isSpec ? sid : this.seats[i], now = Date.now(), last = isSpec ? (this.msgCooldown.get('rx:'+sid) || 0) : (key.lr || 0); if (now - last < 1200) return; if (isSpec) this.msgCooldown.set('rx:'+sid, now); else key.lr = now;
+    const i = this.seatOf(sid), isSpec = i < 0 && this.spec.has(sid); if (i < 0 && !isSpec || !(k >= 0 && k < 7)) return false;
+    const key = isSpec ? sid : this.seats[i], now = Date.now(), last = isSpec ? (this.msgCooldown.get('rx:'+sid) || 0) : (key.lr || 0); if (now - last < 1200) return false; if (isSpec) this.msgCooldown.set('rx:'+sid, now); else key.lr = now;
     const name = isSpec ? (this.specNames.get(sid) || 'تماشاچی') : (this.seats[i].name || 'بازیکن');
-    this._ids().forEach(id => this.io.to(id).emit('react', { s: isSpec ? -1 : i, k, n: name, spectator: isSpec }));
+    this._ids().forEach(id => this.io.to(id).emit('react', { s: isSpec ? -1 : i, k, n: name, spectator: isSpec })); return true;
   }
   swap(sid, j) {
     const i = this.seatOf(sid);
