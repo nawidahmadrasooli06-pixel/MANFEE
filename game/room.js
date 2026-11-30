@@ -4,10 +4,10 @@ class Room {
     this.code = code; this.io = io; this.seats = [null, null, null, null];
     this.g = null; this.host = null; this.t = Date.now();
     this.look = { carpet: 'v1', cards: 'h1' }; this.track = 1; this.playing = false; this._hintRid = 0; this._completedHands = 0;
-    this.spec = new Set(); this.specNames = new Map(); this.msgCooldown = new Map(); this.invitePending = false; this.inviteAccepted = false; this.starting = 0; this.startTimer = null;
+    this.spec = new Set(); this.invitePending = false; this.inviteAccepted = false; this.starting = 0; this.startTimer = null;
   }
   setTrack(n) { if (n === 0) this.playing = false; else { this.track = n; this.playing = true; } this.seats.forEach(s => { if (s && s.sid) this.io.to(s.sid).emit('track', n); }); this.spec.forEach(id => this.io.to(id).emit('track', n)); }
-  watch(sid, name) { this.spec.add(sid); this.specNames.set(sid, String(name || 'تماشاچی').slice(0, 32)); this.send(); [...this.seats.filter(s => s && s.sid).map(s => s.sid), ...this.spec].forEach(id => this.io.to(id).emit('specJoin')); }
+  watch(sid) { this.spec.add(sid); this.send(); [...this.seats.filter(s => s && s.sid).map(s => s.sid), ...this.spec].forEach(id => this.io.to(id).emit('specJoin')); }
   seatOf(sid) { return this.seats.findIndex(x => x && x.sid == sid); }
   free() { return this.g ? [0, 1, 2, 3].filter(i => this.g.bot[i]) : []; }
   pickList() { return this.free().map(i => ({ i, name: this.seats[i].name, mate: this.seats[(i + 2) % 4].name })); }
@@ -63,12 +63,12 @@ class Room {
     let n = 0;
     this.seats = this.seats.map(s => s || { name: 'ربات ' + (++n), bot: true });
     this.g = new Game(() => this.send(), this.seats.map(s => !!s.bot), this.seats.map(s => s.name));
-    this.g.startIntro();
+    this.g.newHand();
     return true;
   }
   leave(sid) {
-    if (this.spec.delete(sid)) { this.specNames.delete(sid); this.msgCooldown.delete(sid); this.msgCooldown.delete('rx:'+sid); this.send(); return; }
-    const i = this.seatOf(sid); if (i < 0) return; this.msgCooldown.delete(sid);
+    if (this.spec.delete(sid)) { this.send(); return; }
+    const i = this.seatOf(sid); if (i < 0) return;
     if (this.g) { this.seats[i].sid = null; if (!this.seats.some(s => s && s.sid)) this.g.stop(); }
     else {
       const tk = this.seats[i].token; this.seats[i] = null;
@@ -91,12 +91,12 @@ class Room {
     this.seats.forEach((s, i) => {
       if (s && s.sid) this.io.to(s.sid).emit('state', {
         code: this.code, me: i, host: s.token == this.host, hostName, spec: this.spec.size, seats, away, g: g ? g.view(i) : null,
-        look: this.look, track: this.track, playing: this.playing, starting: this.starting, invitePending: this.invitePending, inviteAccepted: this.inviteAccepted, specList: [...this.spec].map(id => ({ name: this.specNames.get(id) || 'تماشاچی' }))
+        look: this.look, track: this.track, playing: this.playing, starting: this.starting, invitePending: this.invitePending, inviteAccepted: this.inviteAccepted
       });
     });
     this.spec.forEach(id => {
       const v = g ? g.view(0) : null; if (v) { v.hand = []; v.legal = []; v.rem = null; }
-      this.io.to(id).emit('state', { code: this.code, me: 0, host: false, hostName, isSpec: true, spec: this.spec.size, seats, away: [], g: v, look: this.look, track: this.track, playing: this.playing, starting: this.starting, invitePending: false, inviteAccepted: false, specList: [...this.spec].map(id => ({ name: this.specNames.get(id) || 'تماشاچی' })) });
+      this.io.to(id).emit('state', { code: this.code, me: 0, host: false, hostName, isSpec: true, spec: this.spec.size, seats, away: [], g: v, look: this.look, track: this.track, playing: this.playing, starting: this.starting, invitePending: false, inviteAccepted: false });
     });
     this._sendAvs();
   }
@@ -115,29 +115,14 @@ class Room {
     if (av.length > 7000) av = '';
     this.seats[i].av = av || undefined; this.send();
   }
-  preset(sid, phrase) {
-    const i = this.seatOf(sid), isSpec = i < 0 && this.spec.has(sid); if (i < 0 && !isSpec) return;
-    phrase = phrase | 0; if (phrase < 0 || phrase > 9) return false;
-    const now = Date.now(), last = this.msgCooldown.get(sid) || 0; if (now - last < 3000) return false; this.msgCooldown.set(sid, now);
-    const name = isSpec ? (this.specNames.get(sid) || 'تماشاچی') : (this.seats[i].name || 'بازیکن');
-    this._ids().forEach(id => this.io.to(id).emit('presetMsg', { seat: isSpec ? -1 : i, name, phrase, spectator: isSpec })); return true;
-  }
   signal(i, k) { // 1=تپ 2=هوا؛ هر مقدار دیگری نادیده گرفته می‌شود
-    k = k | 0; if (k !== 1 && k !== 2) return false;
-    this._ids().forEach(id => this.io.to(id).emit('tphv', { s: i, k })); return true;
-  }
-  announceSignal(sid, k) { // اجرای فوری تپ/هوا؛ بدون تغییر در منطق کارت و نوبت
-    const i = this.seatOf(sid); if (i < 0 || !this.g || (this.g.phase !== 'play' && this.g.phase !== 'trick')) return false;
-    k = k | 0; if (k !== 1 && k !== 2) return false;
-    const now = Date.now(), last = this.msgCooldown.get('sig:' + sid) || 0;
-    if (now - last < 1000) return false; this.msgCooldown.set('sig:' + sid, now);
-    return this.signal(i, k);
+    k = k | 0; if (k !== 1 && k !== 2) return;
+    this._ids().forEach(id => this.io.to(id).emit('tphv', { s: i, k }));
   }
   react(sid, k) {
-    const i = this.seatOf(sid), isSpec = i < 0 && this.spec.has(sid); if (i < 0 && !isSpec || !(k >= 0 && k < 7)) return false;
-    const key = isSpec ? sid : this.seats[i], now = Date.now(), last = isSpec ? (this.msgCooldown.get('rx:'+sid) || 0) : (key.lr || 0); if (now - last < 1200) return false; if (isSpec) this.msgCooldown.set('rx:'+sid, now); else key.lr = now;
-    const name = isSpec ? (this.specNames.get(sid) || 'تماشاچی') : (this.seats[i].name || 'بازیکن');
-    this._ids().forEach(id => this.io.to(id).emit('react', { s: isSpec ? -1 : i, k, n: name, spectator: isSpec })); return true;
+    const i = this.seatOf(sid); if (i < 0 || !(k >= 0 && k < 7)) return;
+    const s = this.seats[i], now = Date.now(); if (now - (s.lr || 0) < 1200) return; s.lr = now;
+    this._ids().forEach(id => this.io.to(id).emit('react', { s: i, k }));
   }
   swap(sid, j) {
     const i = this.seatOf(sid);
