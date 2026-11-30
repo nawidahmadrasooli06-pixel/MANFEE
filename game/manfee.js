@@ -17,12 +17,6 @@ class Game {
     const f = h.filter(c => suit(c) == suit(this.trick[0].c));
     return f.length ? f : h.slice();
   }
-  startIntro() {
-    this.disarm(); this.timers.forEach(clearTimeout); this.timers = [];
-    Object.assign(this, { dealer: -1, hands: [[], [], [], []], claim: [0, 0, 0, 0], taken: [0, 0, 0, 0], trick: [], last: null, res: null, note: '', win: -1, bi: 0, phase: 'intro', countdown: 0, turn: -1, nid: 0, rid: 0, stopped: false });
-    this.emit();
-    this.later(() => { if (this.phase === 'intro' && !this.stopped) this.newHand(); }, 6000);
-  }
   newHand() {
     this.disarm(); this.timers.forEach(clearTimeout); this.timers = [];
     this.dealer = (this.dealer + 1) % 4;
