@@ -38,6 +38,7 @@ io.on('connection', s => {
   s.on('av', av => { const r = R(); r && r.setAv(s.id, av); });
   s.on('react', k => { const r = R(); r && r.react(s.id, k | 0); });
   s.on('preset', k => { const r = R(); r && r.preset(s.id, k | 0); });
+  s.on('signal', k => { const r = R(); r && r.announceSignal(s.id, k | 0); });
   s.on('swap', j => { const r = R(); r && r.swap(s.id, j | 0); });
   s.on('swapAns', ok => { const r = R(); r && r.swapAns(s.id, !!ok); });
   s.on('preview', code => {
