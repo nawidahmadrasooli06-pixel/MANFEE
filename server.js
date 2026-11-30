@@ -36,9 +36,9 @@ io.on('connection', s => {
     s.data.code = code; r.watch(s.id, String(name || 'تماشاچی').slice(0, 14));
   });
   s.on('av', av => { const r = R(); r && r.setAv(s.id, av); });
-  s.on('react', k => { const r = R(); r && r.react(s.id, k | 0); });
-  s.on('preset', k => { const r = R(); r && r.preset(s.id, k | 0); });
-  s.on('signal', k => { const r = R(); r && r.announceSignal(s.id, k | 0); });
+  s.on('react', (k, ack) => { const r = R(), ok = !!(r && r.react(s.id, k | 0)); if (typeof ack === 'function') ack({ ok }); });
+  s.on('preset', (k, ack) => { const r = R(), ok = !!(r && r.preset(s.id, k | 0)); if (typeof ack === 'function') ack({ ok }); });
+  s.on('signal', (k, ack) => { const r = R(), ok = !!(r && r.announceSignal(s.id, k | 0)); if (typeof ack === 'function') ack({ ok }); });
   s.on('swap', j => { const r = R(); r && r.swap(s.id, j | 0); });
   s.on('swapAns', ok => { const r = R(); r && r.swapAns(s.id, !!ok); });
   s.on('preview', code => {
