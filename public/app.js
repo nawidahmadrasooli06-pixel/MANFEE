@@ -5,7 +5,6 @@ const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); }
 fetch('/config').then(r => r.json()).then(c => BOT = c.bot).catch(() => { });
 const show = id => document.querySelectorAll('.scr').forEach(e => e.classList.toggle('on', e.id == id));
-const tgName = () => { try { const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user; return u ? [u.first_name, u.last_name].filter(Boolean).join(' ').slice(0, 32) : ''; } catch (_) { return ''; } };
 const nm = () => {
   const el = $('#invite').classList.contains('on') ? $('#invNm') : $('#nm');
   const n = (el && el.value || localStorage.nm || 'بازیکن').trim().slice(0, 14) || 'بازیکن';
@@ -61,7 +60,7 @@ function lobby() {
 }
 sk.on('state', s => {
   st = s; if (!s.isSpec) localStorage.room = s.code; history.replaceState(0, '', (s.isSpec ? '?w=' : '?r=') + s.code);
-  document.body.classList.toggle('spectator', !!s.isSpec); if (typeof setSpec === 'function') setSpec(s.spec || 0, s.specList || []);
+  document.body.classList.toggle('spectator', !!s.isSpec); if (typeof setSpec === 'function') setSpec(s.spec || 0);
   if (typeof applyLook === 'function' && s.look) applyLook(s.look);
   if (typeof syncTrackFromState === 'function') syncTrackFromState(s.track, s.playing);
   if (s.g) { if (!menuMode) show('game'); T.render(s); } else { menuMode = false; show('lobby'); lobby(); }
@@ -83,7 +82,7 @@ sk.on('expired', m => {
   localStorage.removeItem('room'); $('#expiredMsg').textContent = m || 'این بازی به پایان رسیده یا لینک آن منقضی شده است. ربات را دوباره استارت کن.'; show('expired');
 });
 sk.on('connect', () => {
-  if (wq || (st && st.isSpec)) { sk.emit('watch', { code: st && st.isSpec ? st.code : wq, name: tgName() || localStorage.nm || 'تماشاچی' }); return; }
+  if (wq || (st && st.isSpec)) { sk.emit('watch', { code: st && st.isSpec ? st.code : wq }); return; }
   if (qr) { sk.emit('preview', qr); return; }
   if (st) { sk.emit('join', { code: st.code, name: localStorage.nm || 'بازیکن', token: tok }); return; }
 });
