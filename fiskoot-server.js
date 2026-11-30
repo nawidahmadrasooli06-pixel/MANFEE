@@ -19,7 +19,7 @@ module.exports = function (io) {
   const legal = (r, p) => { const h = r.hands[p], led = r.trick.length ? S(r.trick[0].c) : null; const lg = led !== null ? h.filter(c => S(c) == led) : []; return lg.length ? lg : h; };
   const actor = r => r.phase == 'pick' ? r.pick.turn : r.phase == 'trump' ? r.hk : r.phase == 'play' ? r.turn : -1;
   const view = (r, i, sp) => ({
-    code: r.code, ph: r.phase, me: i, host: !sp && r.seats[i].token === r.host, hostName: (r.seats.find(x => x && x.token === r.host) || {}).name || '', spec: r.spec.size, specList: [...r.spec].map(id => ({ name: r.specNames.get(id) || 'تماشاچی' })), isSpec: !!sp, low: r.aceLow,
+    code: r.code, ph: r.phase, me: i, host: !sp && r.seats[i].token === r.host, hostName: (r.seats.find(x => x && x.token === r.host) || {}).name || '', spec: r.spec.size, isSpec: !!sp, low: r.aceLow,
     seats: r.seats.map((s, k) => s && { n: s.name, b: s.bot, on: s.on, k: r.hands[k].length }),
     hand: (sp || r.phase == 'shuf') ? [] : r.hands[i], tr: r.trump, hk: r.hk, dl: r.dl, turn: r.phase == 'play' ? r.turn : -1,
     trick: r.trick, w: r.phase == 'tr' ? winner(r.trick, r.trump) : -1, last: r.last, tw: r.tw, sc: r.sc,
@@ -66,8 +66,7 @@ module.exports = function (io) {
     if (r.paused) return send(r);
     const at = (ms, f) => { r.t = setTimeout(f, ms); };
     const p = r.phase;
-    if (p == 'intro') at(6000, () => { if (r.phase === 'intro') { r.phase = 'count'; r.cnt = 3; step(r); } });
-    else if (p == 'count') at(1000, () => { if (--r.cnt <= 0) { r.phase = 'hint'; step(r); } else step(r); });
+    if (p == 'count') at(1000, () => { if (--r.cnt <= 0) { r.phase = 'hint'; step(r); } else step(r); });
     else if (p == 'hint') at(5200, () => { r.phase = 'pick'; r.pick = { deck: r.pick.deck, f: [], turn: 0 }; step(r); });
     else if (p == 'hk') at(3000, () => startDeal(r));
     else if (p == 'shuf') at(1800, () => { r.phase = 'trump'; step(r); });
@@ -128,7 +127,7 @@ module.exports = function (io) {
     const takeSeat = (r, k, name, token) => { const s = r.seats[k]; if (!s || !s.auto || !s.bot) return so.emit('err', 'این صندلی دیگر ربات نیست؛ دوباره امتحان کن.'); r.seats[k] = mkSeat(name, token, so.id); so.data = { code: r.code, tok: token }; step(r); };
     so.on('create', ({ name, token, look } = {}) => {
       let c; do c = [0, 1, 2, 3].map(() => L[Math.random() * 24 | 0]).join(''); while (rooms[c]);
-      const r = rooms[c] = { code: c, host: token, seats: [mkSeat(name, token, so.id), null, null, null], phase: 'lobby', aceLow: false, sc: [0, 0], specNames: new Map(), msgCooldown: new Map(), hk: -1, dl: -1, trump: null, hands: [[], [], [], []], trick: [], last: null, tw: [0, 0], turn: -1, pick: null, res: null, wait: null, cnt: 0, t: null, at: Date.now(), look: cleanLook(look), track: 1, playing: false, paused: false, spec: new Set() };
+      const r = rooms[c] = { code: c, host: token, seats: [mkSeat(name, token, so.id), null, null, null], phase: 'lobby', aceLow: false, sc: [0, 0], hk: -1, dl: -1, trump: null, hands: [[], [], [], []], trick: [], last: null, tw: [0, 0], turn: -1, pick: null, res: null, wait: null, cnt: 0, t: null, at: Date.now(), look: cleanLook(look), track: 1, playing: false, paused: false, spec: new Set() };
       so.data = { code: c, tok: token }; send(r);
     });
     so.on('announce', async () => {
@@ -153,7 +152,7 @@ module.exports = function (io) {
       const r = R(); if (!r || r.phase != 'lobby' || tk() !== r.host) return;
       if (!r.seats.every(x => x && x.on) && !(o && o.bots)) return so.emit('err', 'هنوز همهٔ صندلی‌ها پر نشده‌اند.');
       let n = 0; for (let i = 0; i < 4; i++) if (!r.seats[i]) r.seats[i] = { name: BOTS[n++], token: null, sid: null, bot: true, auto: true, on: true };
-      r.sc = [0, 0]; r.phase = 'intro'; r.cnt = 0; r.pick = { deck: mk(r.aceLow), f: [], turn: 0 }; step(r);
+      r.sc = [0, 0]; r.phase = 'count'; r.cnt = 3; r.pick = { deck: mk(r.aceLow), f: [], turn: 0 }; step(r);
     });
     so.on('flip', i => { const r = R(), s = r ? seatOf(r, tk()) : -1; if (s >= 0) flip(r, s, i | 0); });
     so.on('trump', t => { const r = R(), s = r ? seatOf(r, tk()) : -1; if (s >= 0 && s == r.hk) setTrump(r, t | 0); });
@@ -161,7 +160,7 @@ module.exports = function (io) {
       const r = R(), s = r ? seatOf(r, tk()) : -1; if (s < 0) return;
       if (playCard(r, s, c | 0)) { sig = sig | 0; if (sig === 1 || sig === 2) ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('tphv', { s, k: sig }); }); return; }
       if (r.phase == 'play' && !r.paused) so.emit('err', 'بازی این کارت مجاز نیست؛ باید از همان خالی که بازی شده بازی کنی.'); });
-    so.on('watch', ({ code, name } = {}) => { const r = rooms[String(code || '').toUpperCase().trim()]; if (!r) return so.emit('gone'); r.spec.add(so.id); r.specNames.set(so.id, String(name || 'تماشاچی').slice(0, 32)); so.data = { code: r.code, spec: true }; send(r); r.seats.forEach(x => { if (x && x.sid && x.on) { const o = nsp.sockets.get(x.sid); if (o) o.emit('specJoin'); } }); r.spec.forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('specJoin'); }); });
+    so.on('watch', ({ code } = {}) => { const r = rooms[String(code || '').toUpperCase().trim()]; if (!r) return so.emit('gone'); r.spec.add(so.id); so.data = { code: r.code, spec: true }; send(r); r.seats.forEach(x => { if (x && x.sid && x.on) { const o = nsp.sockets.get(x.sid); if (o) o.emit('specJoin'); } }); r.spec.forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('specJoin'); }); });
     so.on('av', av => {
       const r = R(), i = r ? seatOf(r, tk()) : -1; if (i < 0) return;
       av = typeof av === 'string' ? av : '';
@@ -169,21 +168,10 @@ module.exports = function (io) {
       if (av.length > 7000) av = '';
       r.seats[i].av = av || undefined; send(r);
     });
-    so.on('signal', (k, ack) => {
-      const r = R(), i = r ? seatOf(r, tk()) : -1; k = k | 0;
-      let ok = !!(r && i >= 0 && (r.phase === 'play' || r.phase === 'tr') && (k === 1 || k === 2));
-      if (ok) { const now = Date.now(), last = r.msgCooldown.get('sig:' + so.id) || 0; if (now - last < 1000) ok = false; else { r.msgCooldown.set('sig:' + so.id, now); ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('tphv', { s: i, k }); }); } }
-      if (typeof ack === 'function') ack({ ok });
-    });
-    so.on('react', (k, ack) => {
-      const r = R(), i = r ? seatOf(r, tk()) : -1, isSpec = !!(r && so.data && so.data.spec && r.spec.has(so.id)); k = k | 0; let ok = !!(r && (i >= 0 || isSpec) && k >= 0 && k <= 6);
-      if (ok) { const now = Date.now(), key = isSpec ? so.id : r.seats[i], last = isSpec ? (r.msgCooldown.get('rx:'+so.id) || 0) : (key.lr || 0); if (now - last < 1200) ok = false; else { if (isSpec) r.msgCooldown.set('rx:'+so.id, now); else key.lr = now; const name = isSpec ? (r.specNames.get(so.id) || 'تماشاچی') : (r.seats[i].name || 'بازیکن'); ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('react', { s: isSpec ? -1 : i, k, n: name, spectator: isSpec }); }); } }
-      if (typeof ack === 'function') ack({ ok });
-    });
-    so.on('preset', (k, ack) => {
-      const r = R(), i = r ? seatOf(r, tk()) : -1, isSpec = !!(r && so.data && so.data.spec && r.spec.has(so.id)); k = k | 0; let ok = !!(r && (i >= 0 || isSpec) && k >= 0 && k <= 9);
-      if (ok) { const now = Date.now(), last = r.msgCooldown.get(so.id) || 0; if (now - last < 3000) ok = false; else { r.msgCooldown.set(so.id, now); const name = isSpec ? (r.specNames.get(so.id) || 'تماشاچی') : (r.seats[i].name || 'بازیکن'); ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('presetMsg', { seat: isSpec ? -1 : i, name, phrase: k, spectator: isSpec }); }); } }
-      if (typeof ack === 'function') ack({ ok });
+    so.on('react', k => {
+      const r = R(), i = r ? seatOf(r, tk()) : -1; k = k | 0; if (i < 0 || k < 0 || k > 6) return;
+      const s = r.seats[i], now = Date.now(); if (now - (s.lr || 0) < 1200) return; s.lr = now;
+      ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('react', { s: i, k }); });
     });
     so.on('swap', j => {
       const r = R(), i = r ? seatOf(r, tk()) : -1; j = j | 0;
@@ -209,7 +197,7 @@ module.exports = function (io) {
       r.seats = r.seats.map(s => (s && !s.auto && !s.rep && s.on) ? s : null); r.paused = false; r.phase = 'lobby'; r.sc = [0, 0]; r.hands = [[], [], [], []]; r.trick = []; r.last = null; r.res = null; r.hk = r.dl = -1; r.trump = null; send(r);
     });
     so.on('disconnect', () => {
-      const r = R(); if (!r) return; if (so.data.spec) { r.spec.delete(so.id); r.specNames.delete(so.id); r.msgCooldown.delete(so.id); r.msgCooldown.delete('rx:'+so.id); return send(r); } const i = seatOf(r, tk()); if (i < 0 || r.seats[i].sid !== so.id) return; r.msgCooldown.delete(so.id);
+      const r = R(); if (!r) return; if (so.data.spec) { r.spec.delete(so.id); return send(r); } const i = seatOf(r, tk()); if (i < 0 || r.seats[i].sid !== so.id) return;
       if (r.phase == 'lobby') { r.seats[i].on = false; r.seats[i].sid = null; r.seats[i].off = Date.now(); send(r); }
       else { r.seats[i].on = false; r.seats[i].sid = null; step(r); }
     });
