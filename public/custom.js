@@ -502,8 +502,24 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
   if (typeof sk !== 'undefined') sk.on('specJoin', window.showWelcome);
 })();
 (function () {
-  const b = document.createElement('div'); b.id = 'specBadge'; document.body.appendChild(b);
-  window.setSpec = n => { b.textContent = '👁 تماشاچی ' + (n | 0); };
+  if (PAGE_GAME === 'ld') { const b=document.createElement('div');b.id='specBadge';document.body.appendChild(b);window.setSpec=n=>{b.textContent='👁 تماشاچی '+(n|0)};return; }
+  const b = document.createElement('button'); b.id = 'specBadge'; b.type = 'button'; b.setAttribute('aria-label', 'نمایش فهرست تماشاچیان'); document.body.appendChild(b);
+  const panel = document.createElement('div'); panel.id = 'specListPanel'; panel.style.display = 'none'; document.body.appendChild(panel);
+  const style = document.createElement('style'); style.textContent = `
+    #specBadge{border:1px solid #f0b64a55;cursor:pointer;text-align:center;line-height:1.35;box-shadow:0 2px 8px #0005}
+    #specBadge small{display:block;font-size:8px;color:#d9e8d9;white-space:nowrap;opacity:.85}
+    #specListPanel{position:fixed;z-index:100005;top:166px;max-width:min(220px,70vw);min-width:145px;max-height:38vh;overflow:auto;background:#071c18f5;border:1px solid #f0b64a88;border-radius:12px;padding:8px;color:#fff;font:12px Vazirmatn,Tahoma,sans-serif;direction:rtl;box-shadow:0 6px 20px #0009}
+    body.pg-mf #specListPanel{right:8px}body.pg-fk #specListPanel{left:8px}
+    #specListPanel .slh{font-weight:800;color:#ffd76a;margin-bottom:5px;text-align:center}
+    #specListPanel .slr{padding:5px 3px;border-bottom:1px solid #ffffff12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #specListPanel .slr:last-child{border-bottom:0}#specListPanel .slempty{opacity:.7;text-align:center;padding:5px}
+  `; document.head.appendChild(style);
+  let names = [];
+  function render() { panel.innerHTML = ''; const h = document.createElement('div'); h.className = 'slh'; h.textContent = 'تماشاچیان زنده (' + names.length + ')'; panel.appendChild(h); if (!names.length) { const e=document.createElement('div');e.className='slempty';e.textContent='هنوز تماشاچی نیامده';panel.appendChild(e);return;} names.forEach((x,i)=>{const r=document.createElement('div');r.className='slr';r.textContent=(i+1)+'. '+(x.name||'تماشاچی');panel.appendChild(r);}); }
+  b.onclick = () => { render(); panel.style.display = panel.style.display === 'block' ? 'none' : 'block'; };
+  document.addEventListener('pointerdown', e => { if(panel.style.display==='block'&&!e.target.closest('#specBadge,#specListPanel')) panel.style.display='none'; });
+  window.setSpec = (n, list) => { names = Array.isArray(list) ? list : []; b.innerHTML = '👁 تماشاچی ' + (n | 0) + '<small>نمایش تماشاچیان</small>'; b.title='برای دیدن فهرست لمس کن'; if(panel.style.display==='block') render(); };
+  try { if (typeof st !== 'undefined' && st) window.setSpec(st.spec || 0, st.specList || []); } catch (_) {}
 })();
 
 
