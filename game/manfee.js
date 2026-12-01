@@ -1,6 +1,6 @@
 const { suit, deck, sortHand, winner } = require('./cards');
 const bot = require('./bot');
-const OPEN_MS = 6200; // مدت افتتاحیهٔ سینمایی (فقط یک تایمر ساده؛ انیمیشن سمت گوشی است)
+const OPEN_MS = 10200; // مدت افتتاحیهٔ سینمایی (فقط یک تایمر ساده؛ انیمیشن سمت گوشی است)
 // seats 0..3 ; play order goes seat -> seat+1 (to the right) ; teams = seat%2
 class Game {
   constructor(cb, bots, names) {
