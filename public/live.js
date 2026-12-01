@@ -36,29 +36,42 @@
   #lvSpecC .lvChip{position:static;transform:none;max-width:60vw}
   @keyframes lvIn{from{opacity:0;margin-top:4px}to{opacity:1;margin-top:0}}
 
-  /* افتتاحیه: پشت اسم‌ها و پروفایل‌ها (z-index کمتر از جعبهٔ اسم)، کارت‌ها تا پایان شمارش پنهان */
+  /* افتتاحیه (۱۰ ثانیه): استیج کنسرت و دیسکو. پشت اسم‌ها و پروفایل‌ها (z-index کمتر از جعبهٔ اسم)، کارت‌ها تا پایان شمارش پنهان.
+     فقط transform/opacity انیمیت می‌شود تا روی آیفون روان بماند. */
   body.mfOpen #hand,body.mfOpen #tbl .ctr,body.mfOpen #tbl .lt{visibility:hidden}
-  #gOpen{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;opacity:0;animation:goIn .6s ease-out forwards;background:radial-gradient(ellipse at 50% 42%,#12306b 0%,#08142f 55%,#020611 100%)}
+  #gOpen{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;opacity:0;animation:goIn .7s ease-out forwards;background:radial-gradient(ellipse at 50% 38%,#1a0b3d 0%,#0a0522 52%,#02010c 100%)}
   #gOpen.off{animation:goOut .35s ease-in forwards}
-  #gOpen .gb{position:absolute;left:50%;top:50%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;will-change:transform;
-    background:repeating-conic-gradient(from 0deg,rgba(240,182,74,0) 0 9deg,rgba(240,182,74,.17) 13deg,rgba(240,182,74,0) 19deg 36deg);
-    -webkit-mask-image:radial-gradient(circle,#000 0,#000 18%,transparent 50%);mask-image:radial-gradient(circle,#000 0,#000 18%,transparent 50%);animation:goSpin 22s linear infinite}
-  #gOpen .gr{position:absolute;left:50%;top:50%;border-radius:50%;border:2px solid rgba(240,182,74,.28);border-top-color:rgba(255,226,150,.95);border-bottom-color:rgba(255,226,150,.5);box-shadow:0 0 22px rgba(240,182,74,.25),inset 0 0 22px rgba(60,110,230,.18);will-change:transform}
-  #gOpen .r1{width:min(86vw,440px);height:min(86vw,440px);margin:calc(min(86vw,440px)/-2) 0 0 calc(min(86vw,440px)/-2);animation:goSpin 9s linear infinite}
-  #gOpen .r2{width:min(64vw,330px);height:min(64vw,330px);margin:calc(min(64vw,330px)/-2) 0 0 calc(min(64vw,330px)/-2);animation:goSpin 6.5s linear infinite reverse}
-  #gOpen .r3{width:min(44vw,226px);height:min(44vw,226px);margin:calc(min(44vw,226px)/-2) 0 0 calc(min(44vw,226px)/-2);animation:goSpin 4.5s linear infinite}
-  #gOpen .gl{position:absolute;left:50%;top:50%;width:min(90vw,460px);height:min(90vw,460px);margin:calc(min(90vw,460px)/-2) 0 0 calc(min(90vw,460px)/-2);border-radius:50%;background:radial-gradient(circle,rgba(255,214,120,.28),rgba(40,90,220,.12) 45%,transparent 70%);animation:goPulse 2.4s ease-in-out infinite alternate}
-  #gOpen .gt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;direction:ltr;opacity:0;animation:goBrand 1.1s .5s ease-out forwards}
-  #gOpen .gt b{display:block;font-size:min(10.5vw,46px);font-weight:900;letter-spacing:.14em;color:transparent;background:linear-gradient(100deg,#b8862b 20%,#fff2b8 45%,#f0b64a 55%,#b8862b 80%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 14px rgba(240,182,74,.55));animation:goShine 3s linear infinite}
-  #gOpen .gt small{display:block;margin-top:4px;font-size:11px;letter-spacing:.5em;color:#bcd0ff;opacity:.85}
-  #gOpen .gm{position:absolute;left:0;right:0;top:calc(50% + min(24vw,120px));text-align:center;color:#fff;opacity:0;animation:goMsg 1.9s 4.2s ease-in-out forwards;direction:rtl;text-shadow:0 2px 10px #000}
-  #gOpen .gm span{display:block;font-size:15px;font-weight:700;opacity:.82;line-height:1.9}
+  #gOpen .bm{position:absolute;top:-4%;width:46vw;height:120%;margin-left:-23vw;transform-origin:50% 0;opacity:0;will-change:transform,opacity;clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);background:linear-gradient(to bottom,var(--c),rgba(0,0,0,0) 90%);animation:goBmIn 1.2s var(--d) ease-out forwards,goSwing var(--t) var(--d) ease-in-out infinite alternate}
+  #gOpen .dt{position:absolute;left:50%;top:50%;width:120vmax;height:120vmax;margin:-60vmax 0 0 -60vmax;opacity:0;will-change:transform,opacity;animation:goDtIn 1.4s 3s ease-out forwards,goSpin 46s linear infinite;
+    background:radial-gradient(circle,rgba(255,255,255,.95) 0 2px,transparent 3px) 0 0/60px 60px,radial-gradient(circle,rgba(255,70,190,.9) 0 3px,transparent 4.5px) 21px 33px/89px 89px,radial-gradient(circle,rgba(70,220,255,.9) 0 2.5px,transparent 4px) 40px 10px/73px 73px,radial-gradient(circle,rgba(255,205,90,.9) 0 3px,transparent 4.5px) 9px 47px/103px 103px}
+  #gOpen .fg{position:absolute;left:-10%;right:-10%;bottom:-6%;height:46%;opacity:0;animation:goFg 2.6s ease-in-out infinite alternate}
+  #gOpen .f1{background:radial-gradient(ellipse at 50% 100%,rgba(255,47,160,.5),transparent 68%)}
+  #gOpen .f2{background:radial-gradient(ellipse at 50% 100%,rgba(34,211,238,.45),transparent 68%);animation-delay:1.3s}
+  #gOpen .eq{position:absolute;left:0;right:0;bottom:0;height:15%;display:flex;gap:3px;align-items:flex-end;padding:0 4px;opacity:0;animation:goEqIn 1s 1.4s ease-out forwards}
+  #gOpen .eq i{flex:1;height:100%;transform-origin:50% 100%;border-radius:3px 3px 0 0;background:linear-gradient(to top,#ff2fa0,#ffc94a 62%,#22d3ee);opacity:.8;will-change:transform;animation:goEq var(--d) ease-in-out var(--l) infinite alternate}
+  #gOpen .sp{position:absolute;width:var(--z);height:var(--z);border-radius:50%;background:#fff2b8;box-shadow:0 0 8px 2px rgba(255,214,120,.8);opacity:0;animation:goTw var(--d) var(--l) ease-in-out infinite}
+  #gOpen .fl{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.3),rgba(255,120,220,.1) 55%,transparent 75%);animation:goFl 1.2s 3s ease-out infinite}
+  #gOpen .fb{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 45%,rgba(255,235,170,.55),transparent 70%);animation:goFb 1s 7.1s ease-out forwards}
+  #gOpen .gt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;direction:ltr;opacity:0;animation:goBrand .9s .6s ease-out forwards;white-space:nowrap}
+  #gOpen .gt b{display:block;font-size:min(5.4vw,24px);font-weight:900;letter-spacing:.1em;color:transparent;background:linear-gradient(100deg,#b8862b 20%,#fff6c8 45%,#ffc94a 55%,#b8862b 80%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 10px rgba(255,190,70,.75));animation:goShine 2.6s linear infinite,goBeat .6s ease-in-out infinite alternate}
+  #gOpen .gt small{display:block;margin-top:3px;font-size:8.5px;letter-spacing:.42em;color:#d8c8ff;opacity:.9}
+  #gOpen .gm{position:absolute;left:0;right:0;top:calc(50% + 56px);text-align:center;color:#fff;opacity:0;animation:goMsg 2.6s 7.3s ease-in-out forwards;direction:rtl;text-shadow:0 2px 10px #000}
+  #gOpen .gm span{display:block;font-size:15px;font-weight:700;line-height:1.9}
   @keyframes goIn{to{opacity:1}}@keyframes goOut{from{opacity:1}to{opacity:0}}
+  @keyframes goBmIn{to{opacity:.62}}
+  @keyframes goSwing{from{transform:rotate(calc(var(--a)*-1))}to{transform:rotate(var(--a))}}
   @keyframes goSpin{to{transform:rotate(360deg)}}
-  @keyframes goPulse{from{transform:scale(.92);opacity:.7}to{transform:scale(1.08);opacity:1}}
-  @keyframes goBrand{from{opacity:0;transform:translate(-50%,-50%) scale(.9)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+  @keyframes goDtIn{to{opacity:.55}}
+  @keyframes goFg{from{opacity:.15}to{opacity:.95}}
+  @keyframes goEqIn{to{opacity:1}}
+  @keyframes goEq{from{transform:scaleY(.12)}to{transform:scaleY(var(--h))}}
+  @keyframes goTw{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
+  @keyframes goFl{0%{opacity:0}10%{opacity:.5}100%{opacity:0}}
+  @keyframes goFb{0%{opacity:0}30%{opacity:.8}100%{opacity:0}}
+  @keyframes goBrand{from{opacity:0;transform:translate(-50%,-50%) scale(.85)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+  @keyframes goBeat{from{transform:scale(1)}to{transform:scale(1.05)}}
   @keyframes goShine{to{background-position:-250% 0}}
-  @keyframes goMsg{0%{opacity:0;transform:translateY(6px)}25%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0}}
+  @keyframes goMsg{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
   `;
   document.head.appendChild(css);
 
@@ -168,9 +181,17 @@
     if (ov && ov.isConnected) return;
     const g = $('game'); if (!g) return;
     ov = document.createElement('div'); ov.id = 'gOpen';
-    ov.innerHTML = '<div class="gb"></div><div class="gl"></div><div class="gr r1"></div><div class="gr r2"></div><div class="gr r3"></div><div class="gt"><b>VIP.CACTUC</b><small>GRAND OPENING</small></div><div class="gm"><span>به میدان رقابت خوش آمدید</span><span>آماده باشید</span></div>';
+    const R = (x, y) => x + Math.random() * (y - x);
+    const BM = [['8%', 'rgba(255,47,160,.8)', 0.3, 5.2, 30], ['30%', 'rgba(34,211,238,.75)', 0.5, 6.4, 26], ['50%', 'rgba(255,201,74,.8)', 0.8, 4.6, 18], ['70%', 'rgba(139,92,246,.8)', 2.2, 5.8, 28], ['92%', 'rgba(255,47,160,.75)', 2.6, 6.8, 32], ['18%', 'rgba(59,130,246,.75)', 4.2, 5.4, 34], ['82%', 'rgba(34,211,238,.7)', 4.5, 6.2, 30]];
+    let h = BM.map(b => '<div class="bm" style="left:' + b[0] + ';--c:' + b[1] + ';--d:' + b[2] + 's;--t:' + b[3] + 's;--a:' + b[4] + 'deg"></div>').join('');
+    h += '<div class="dt"></div><div class="fg f1"></div><div class="fg f2"></div><div class="fl"></div><div class="fb"></div>';
+    let q = ''; for (let i = 0; i < 26; i++) q += '<i style="--d:' + R(.35, .9).toFixed(2) + 's;--l:-' + R(0, 1).toFixed(2) + 's;--h:' + R(.35, 1).toFixed(2) + '"></i>';
+    h += '<div class="eq">' + q + '</div>';
+    for (let i = 0; i < 16; i++) h += '<i class="sp" style="left:' + R(3, 97).toFixed(1) + '%;top:' + R(6, 90).toFixed(1) + '%;--z:' + R(2, 4.5).toFixed(1) + 'px;--d:' + R(1.4, 3).toFixed(1) + 's;--l:' + R(0.5, 8).toFixed(1) + 's"></i>';
+    h += '<div class="gt"><b>VIP.CACTUC</b><small>GRAND OPENING</small></div><div class="gm"><span>به میدان رقابت خوش آمدید</span><span>آماده باشید</span></div>';
+    ov.innerHTML = h;
     g.appendChild(ov);
-    clearTimeout(ovT); ovT = setTimeout(hideOpen, 8000); // اگر چیزی اشتباه شد، حتماً پاک می‌شود
+    clearTimeout(ovT); ovT = setTimeout(hideOpen, 13000); // اگر چیزی اشتباه شد، حتماً پاک می‌شود
   }
   function hideOpen() {
     clearTimeout(ovT);
