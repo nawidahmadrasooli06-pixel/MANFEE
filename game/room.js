@@ -4,7 +4,7 @@ class Room {
     this.code = code; this.io = io; this.seats = [null, null, null, null];
     this.g = null; this.host = null; this.t = Date.now();
     this.look = { carpet: 'v1', cards: 'h1' }; this.track = 1; this.playing = false; this._hintRid = 0; this._completedHands = 0;
-    this.spec = new Set(); this.invitePending = false; this.inviteAccepted = false; this.starting = 0; this.startTimer = null;
+    this.spec = new Set(); this.specNames = new Map(); this.invitePending = false; this.inviteAccepted = false; this.starting = 0; this.startTimer = null;
   }
   setTrack(n) { if (n === 0) this.playing = false; else { this.track = n; this.playing = true; } this.seats.forEach(s => { if (s && s.sid) this.io.to(s.sid).emit('track', n); }); this.spec.forEach(id => this.io.to(id).emit('track', n)); }
   watch(sid) { this.spec.add(sid); this.send(); [...this.seats.filter(s => s && s.sid).map(s => s.sid), ...this.spec].forEach(id => this.io.to(id).emit('specJoin')); }
@@ -63,11 +63,12 @@ class Room {
     let n = 0;
     this.seats = this.seats.map(s => s || { name: 'ربات ' + (++n), bot: true });
     this.g = new Game(() => this.send(), this.seats.map(s => !!s.bot), this.seats.map(s => s.name));
+    this.g.opening = true; // افتتاحیهٔ VIP.CACTUC فقط یک‌بار، بعد از Start
     this.g.newHand();
     return true;
   }
   leave(sid) {
-    if (this.spec.delete(sid)) { this.send(); return; }
+    if (this.spec.delete(sid)) { this.specNames.delete(sid); this.send(); return; }
     const i = this.seatOf(sid); if (i < 0) return;
     if (this.g) { this.seats[i].sid = null; if (!this.seats.some(s => s && s.sid)) this.g.stop(); }
     else {
@@ -100,6 +101,10 @@ class Room {
     });
     this._sendAvs();
   }
+  // ---- تماشاچی زنده: اسم، پیام آماده و تشویق (همه‌چیز فقط روی درخواست؛ هیچ پردازش پیوسته‌ای نیست)
+  specName(sid) { return this.specNames.get(sid) || 'تماشاچی'; }
+  specList() { return [...this.spec].map(id => this.specName(id)); }
+  live(ev, p) { this._ids().forEach(id => this.io.to(id).emit(ev, p)); }
   _ids() { return [...this.seats.filter(s => s && s.sid).map(s => s.sid), ...this.spec]; }
   _sendAvs() {
     const map = {}; this.seats.forEach((s, i) => { if (s && s.av) map[i] = s.av; });
