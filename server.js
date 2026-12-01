@@ -1,33 +1,7 @@
 const express = require('express'), http = require('http'), { Server } = require('socket.io');
-const { spawn } = require('child_process');
 const Room = require('./game/room');
 const tgbot = require('./bot');
 const app = express();
-// Optional CACTUC SPINNER sidecar (Python) on this same Render service.
-const spinnerToken = String(process.env.SPINNER_BOT_TOKEN || '').trim();
-const spinnerPort = Number(process.env.SPINNER_PORT || 8765);
-let spinnerProc = null;
-if (spinnerToken) {
-  const spinnerEnv = { ...process.env, SPINNER_PORT: String(spinnerPort), SPINNER_BOT_TOKEN: spinnerToken,
-    SPINNER_ADMIN_IDS: String(process.env.SPINNER_ADMIN_IDS || process.env.ADMIN_ID || ''),
-    SPINNER_DB_PATH: process.env.SPINNER_DB_PATH || 'spinner_data/spinner.db',
-    SPINNER_WEBAPP_URL: (process.env.SPINNER_WEBAPP_URL || (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '')).replace(/\/$/, '') + '/spinner',
-    SPINNER_APP_SHORT_NAME: process.env.SPINNER_APP_SHORT_NAME || process.env.APP_SHORT_NAME || '',
-    SPINNER_KEEP_ALIVE: '0' };
-  spinnerProc = spawn('python3', ['main.py'], { cwd: 'spinner', env: spinnerEnv, stdio: 'inherit' });
-  spinnerProc.on('exit', (code, signal) => console.error(`Spinner process exited (code=${code}, signal=${signal})`));
-  process.on('exit', () => { if (spinnerProc && !spinnerProc.killed) spinnerProc.kill(); });
-}
-// Proxy Spinner Mini App and API to the local Python process, keeping Manfee at /.
-app.use('/spinner', (req, res) => {
-  if (!spinnerProc) return res.status(503).send('CACTUC SPINNER is not configured');
-  const path = req.originalUrl;
-  const proxyReq = http.request({ hostname: '127.0.0.1', port: spinnerPort, path, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${spinnerPort}` } }, proxyRes => {
-    res.writeHead(proxyRes.statusCode || 502, proxyRes.headers); proxyRes.pipe(res);
-  });
-  proxyReq.on('error', err => { console.error('Spinner proxy error:', err.message); if (!res.headersSent) res.status(502).send('Spinner is starting or unavailable'); });
-  req.pipe(proxyReq);
-});
 app.use(express.static('public'));
 app.get('/health', (q, r) => r.send('ok'));
 app.get('/config', (q, r) => r.json({ bot: tgbot.info.username || '' }));
@@ -87,6 +61,21 @@ io.on('connection', s => {
   s.on('look', l => { const r = R(), i = r ? r.seatOf(s.id) : -1; if (r && i >= 0 && r.seats[i].token == r.host) { r.look = cleanLook(l); r.send(); } });
   s.on('track', n => { const r = R(), i = r ? r.seatOf(s.id) : -1; n = n | 0; if (r && i >= 0 && r.seats[i].token == r.host && n >= 0 && n <= 2) r.setTrack(n); });
   s.on('invite', () => R() && R().invite(s.id));
+  // ---- تماشاچی زنده (فقط منفی): اسم نمایشی، فهرست، پیام آماده، تشویق
+  s.on('sname', n => { const r = R(); if (r && r.spec.has(s.id)) r.specNames.set(s.id, String(n == null ? '' : n).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20) || 'تماشاچی'); });
+  s.on('specList', () => { const r = R(); if (r && (r.seatOf(s.id) >= 0 || r.spec.has(s.id))) s.emit('specList', r.specList()); });
+  s.on('msg', i => {
+    const r = R(); i = i | 0; if (!r || i < 0 || i > 9) return; // فقط شمارهٔ پیام آماده؛ چت آزاد نداریم
+    const now = Date.now(); if (now - (s.data.ml || 0) < 1400) return;
+    const seat = r.seatOf(s.id);
+    if (seat >= 0) { s.data.ml = now; r.live('msgv', { s: seat, m: i }); }
+    else if (r.spec.has(s.id)) { s.data.ml = now; r.live('msgv', { s: -1, n: r.specName(s.id), m: i }); }
+  });
+  s.on('sreact', k => {
+    const r = R(); k = k | 0; if (!r || !r.spec.has(s.id) || k < 0 || k > 3) return;
+    const now = Date.now(); if (now - (s.data.ml || 0) < 1400) return; s.data.ml = now;
+    r.live('sreactv', { n: r.specName(s.id), k });
+  });
   s.on('announce', async () => {
     const r = R(), i = r ? r.seatOf(s.id) : -1;
     if (!r || i < 0 || r.seats[i].token != r.host) return s.emit('announced', { ok: false, msg: 'فقط میزبان می‌تواند میز را اعلام کند.' });
