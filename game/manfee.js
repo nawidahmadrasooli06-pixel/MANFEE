@@ -1,5 +1,6 @@
 const { suit, deck, sortHand, winner } = require('./cards');
 const bot = require('./bot');
+const OPEN_MS = 6200; // مدت افتتاحیهٔ سینمایی (فقط یک تایمر ساده؛ انیمیشن سمت گوشی است)
 // seats 0..3 ; play order goes seat -> seat+1 (to the right) ; teams = seat%2
 class Game {
   constructor(cb, bots, names) {
@@ -25,8 +26,13 @@ class Game {
     Object.assign(this, { claim: [0, 0, 0, 0], taken: [0, 0, 0, 0], trick: [], last: null, res: null, note: '', win: -1, bi: 0, phase: 'countdown', countdown: 3 });
     this.rid++;
     this.order = [1, 2, 3, 4].map(k => (this.dealer + k) % 4);
+    if (this.opening) { this.opening = false; this.phase = 'opening'; this.emit(); this.openingStep(); return; }
     this.emit();
     this.countdownStep();
+  }
+  openingStep() {
+    if (this.phase !== 'opening') return;
+    this.later(() => { if (this.phase !== 'opening') return; this.phase = 'countdown'; this.countdown = 3; this.countdownStep(); }, OPEN_MS);
   }
   countdownStep() {
     if (this.phase !== 'countdown') return;
@@ -151,7 +157,8 @@ class Game {
   wake() {
     if (!this.stopped) return;
     this.stopped = false; const P = this.phase;
-    if (P == 'countdown') this.countdownStep();
+    if (P == 'opening') this.openingStep();
+    else if (P == 'countdown') this.countdownStep();
     else if (P == 'deal') this.later(() => { this.phase = 'bid'; this.bidStep(); }, 1000);
     else if (P == 'bid') this.bidStep();
     else if (P == 'mir') this.mirStep();
