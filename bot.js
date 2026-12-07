@@ -7,6 +7,38 @@ const GUIDE_MF = '♠ راهنمای بازی منفی\n\n• ۴ نفر، دو �
 const GUIDE_FK = '♥ راهنمای بازی حکم (فیسکوت)\n\n• ۴ نفر، دو تیم؛ هم‌تیمی روبه‌روی توست.\n• اول کارت‌ها پشت‌رو می‌آیند؛ هر کس توس (آس) بیاورد حاکم می‌شود.\n• حاکم ۵ کارت می‌گیرد و رنگ (حکم) را می‌گوید؛ بعد همه به ۱۳ کارت می‌رسند.\n• باید از خال شروع‌شده بازی کنی؛ نداری، می‌توانی حکم یا خال دیگری بزنی. حکم همهٔ خال‌های دیگر را می‌برد.\n• هر تیم که به ۷ دست برسد، دست را می‌برد: برد عادی ۱ امتیاز، کت‌فیسی (حاکم ۷–۰ ببرد) ۳ امتیاز، کدرنگ (تیم حاکم هیچ دستی نگیرد) ۷ امتیاز.\n• اگر تیم حاکم ببرد، حاکم همان می‌ماند، وگرنه به سمت راست می‌چرخد.\n• اولین تیمی که به ۱۳ امتیاز برسد، مسابقه را می‌برد.';
 const GUIDE_LD = '🎲 راهنمای لودو\n\n• ۲، ۳ یا ۴ نفر؛ هر نفر ۴ مهره‌ی رنگ خودش را دارد. در بازی ۴ نفره می‌توانی «۲ در ۲» را انتخاب کنی؛ یارها ضربدری‌اند و تیمی که هر ۸ مهره‌اش به وسط برسد برنده است. در بازی ۲ نفره حریف‌ها گوشه‌های روبه‌رو را می‌گیرند.\n• تاس را بزن؛ با ۶ مهره از خانه بیرون می‌آید.\n• مهره‌ها را دور تخته بچرخان؛ اگر روی مهره‌ی حریف بیفتی (به‌جز خانه‌های شروع و ستاره‌ها ★) آن مهره به خانه برمی‌گردد.\n• ۶، زدن مهره و رساندن مهره به وسط، یک تاس دوباره می‌دهد؛ سه ۶ پشت‌سرهم نوبت را می‌سوزاند.\n• برای رسیدن به وسط باید تاس دقیق بیاید.\n• هر کس هر ۴ مهره‌اش را به وسط برساند تمام می‌کند: اول 👑، دوم 🥈، سوم 🥉. بازی ادامه دارد تا یک نفر بماند و او بازنده است.';
 const info = {};
+// ---- عضویت اجباری در گروه (FORCE_GROUP_ID اختیاری است؛ پیش‌فرض همین گروه) ----
+const FORCE = String(process.env.FORCE_GROUP_ID || '-1005927733065').trim();
+const GATE = '🔒 برای استفاده از ربات، اول باید عضو گروه ما بشی.\n\n۱) روی دکمهٔ «منفی بازا» بزن و وارد گروه شو\n۲) بعد برگرد و «✅ عضو شدم» را بزن';
+const pend = new Map();           // لینک دعوت/تماشا که کاربر قبل از عضویت زده؛ بعد از عضویت با /start ساده برمی‌گردد
+let fgLink = '', fgAt = 0, fgWarned = false;
+const isAdminId = id => !!ADMIN && String(id) == ADMIN;
+const isMember = async uid => {
+  if (!FORCE) return true;
+  const r = await api('getChatMember', { chat_id: FORCE, user_id: uid });
+  if (!r.ok) { if (!fgWarned) { fgWarned = true; console.log('FORCE group check failed (ربات باید ادمین گروه باشد):', r.description); } return true; } // قفل نشو: اگر چک ممکن نیست، کاربر را رد کن
+  const m = r.result || {}, s = m.status;
+  return s == 'creator' || s == 'administrator' || s == 'member' || (s == 'restricted' && m.is_member !== false);
+};
+const groupLink = async () => {
+  if (fgLink && Date.now() - fgAt < 300000) return fgLink; // هر ۵ دقیقه تازه می‌شود؛ گروه عمومی شد، خودکار به @username برمی‌گردد
+  let link = '';
+  const c = await api('getChat', { chat_id: FORCE });
+  if (c.ok && c.result) link = c.result.username ? 'https://t.me/' + c.result.username : (c.result.invite_link || '');
+  if (!link) { const l = await api('createChatInviteLink', { chat_id: FORCE, name: 'bot' }); if (l.ok && l.result) link = l.result.invite_link; }
+  if (link) { fgLink = link; fgAt = Date.now(); }
+  return link || fgLink;
+};
+const gate = async (chat, from, payload) => {
+  if (!FORCE || !from || isAdminId(from.id)) return false;
+  if (await isMember(from.id)) return false;
+  if (payload) { pend.set(from.id, { a: payload, t: Date.now() }); if (pend.size > 500) for (const [k, v] of pend) if (Date.now() - v.t > 1800000) pend.delete(k); }
+  const link = await groupLink(), rows = [];
+  if (link) rows.push([{ text: 'منفی بازا 🍷🃏', url: link }]);
+  rows.push([{ text: '✅ عضو شدم', callback_data: 'joined' }]);
+  await api('sendMessage', { chat_id: chat, text: GATE, reply_markup: { inline_keyboard: rows } });
+  return true;
+};
 function start(rooms) {
   if (!T || !URL_) return console.log('Telegram bot disabled: set BOT_TOKEN and PUBLIC_URL');
   const kb = code => ({ inline_keyboard: [
@@ -36,7 +68,14 @@ function start(rooms) {
   const handle = async u => {
     if (u.callback_query) {
       const q = u.callback_query, chat = q.message.chat.id, d = q.data;
+      if (d == 'joined') {
+        if (!(isAdminId(q.from.id) || await isMember(q.from.id))) { await api('answerCallbackQuery', { callback_query_id: q.id, text: '❗ هنوز عضو گروه نشدی. اول با دکمهٔ «منفی بازا» وارد گروه شو، بعد «عضو شدم» را بزن.', show_alert: true }); return; }
+        await api('answerCallbackQuery', { callback_query_id: q.id });
+        await api('sendMessage', { chat_id: chat, text: '🌹 مرسی که عضو شدی!\nحالا ربات را دوباره استارت کن 👇', reply_markup: { keyboard: [[{ text: '/start' }]], resize_keyboard: true, one_time_keyboard: true } });
+        return;
+      }
       await api('answerCallbackQuery', { callback_query_id: q.id });
+      if (q.message.chat.type === 'private' && await gate(chat, q.from, '')) return;
       if (d == 'about') await say(chat, ABOUT, aboutKb);
       else if (d == 'guide') await say(chat, '📘 راهنمای کدام بازی را می‌خواهی؟', guideKb);
       else if (d == 'guide_fk') await api('sendMessage', { chat_id: chat, text: GUIDE_FK });
@@ -46,8 +85,10 @@ function start(rooms) {
       return;
     }
     const m = u.message; if (!m || !m.text) return;
-    const [cmd0, arg] = m.text.trim().split(/\s+/), cmd = (cmd0 || '').split('@')[0];
+    let [cmd0, arg] = m.text.trim().split(/\s+/); const cmd = (cmd0 || '').split('@')[0];
+    if (m.chat.type === 'private' && ['/start', '/profile', '/guide', '/about'].includes(cmd) && await gate(m.chat.id, m.from, cmd == '/start' ? arg : '')) return;
     if (cmd == '/start') {
+      if (!arg && m.from) { const pd = pend.get(m.from.id); if (pd && Date.now() - pd.t < 1800000) arg = pd.a; pend.delete(m.from.id); }
       const wf = /^(fkw|ldw|w)_([A-Za-z]{4})$/i.exec(arg || '');
       if (wf) {
         const c = wf[2].toUpperCase(), wk = wf[1].toLowerCase(), hok = wk == 'fkw', lud = wk == 'ldw';
