@@ -37,6 +37,7 @@ const T = (() => {
     if (active) {
       const n = Math.max(1, Number(st.g.mirReview) || 15);
       el.querySelector('.manfee-mir-review-title').textContent = String(n);
+      el.querySelector('.manfee-mir-review-note').textContent = st.g.ngi ? 'دست می‌چرخد — ⚠️ نگیروم: ۲ نمره' : 'دست قرار است بچرخد';
       el.style.display = 'flex';
     } else {
       el.style.display = 'none';
@@ -44,11 +45,11 @@ const T = (() => {
   }
 
   function draw(st) {
-    S = st; mirReviewOverlay(st); const g = st.g, me = st.me, mt = me % 2, rel = s => (s - me + 4) % 4, name = s => st.seats[s].name, my = g.phase == 'play' && g.turn == me;
+    S = st; if (window.DFX) DFX.sync(st); mirReviewOverlay(st); const g = st.g, me = st.me, mt = me % 2, rel = s => (s - me + 4) % 4, name = s => st.seats[s].name, my = g.phase == 'play' && g.turn == me;
     if (g.rid != rid) rid = g.rid;
     if (g.phase != 'mir') askSwap = false;
     myTurn = my;
-    const pill = (t, l) => `<div class="pl ${t == mt ? 'm' : 'e'}">${l} · سری ${g.ser[t]} از ۵ · ${g.taken[t] + g.taken[t + 2]}/${g.tc ? g.tc[t] : '؟'}</div>`;
+    const pill = (t, l) => `<div class="pl ${t == mt ? 'm' : 'e'}">${l} · سری ${g.ser[t]} از ۵ · ${g.taken[t] + g.taken[t + 2]}/${g.tc ? g.tc[t] : '؟'}${g.ngi && g.dealer % 2 == t && g.phase != 'over' ? ' <i class="ngi">⚠×۲</i>' : ''}</div>`;
     $('#hud').innerHTML = pill(mt, 'ما') + pill(1 - mt, 'حریف') + (st.host ? '<button class="ib" onclick="backToMenu()">↩️ برگشت</button>' : '');
     let h = '';
     for (let s = 0; s < 4; s++) {
@@ -74,7 +75,7 @@ const T = (() => {
     if (window.SOC) SOC.afterDraw(st);
     if (sel != null && !g.hand.includes(sel)) sel = null;
     if (!drag) {
-      const handNew = g.hand.filter(c => c != pending).map((c, i) => `<span data-c="${c}" style="--i:${i}" class="${g.phase == 'deal' ? 'dl' : ''} ${sel == c ? 'sel' : ''}">${cd(c, my && !g.legal.includes(c) ? 'dim' : '')}</span>`).join('');
+      const handNew = g.hand.filter(c => c != pending).map((c, i) => `<span data-c="${c}" style="--i:${i}" class="${window.DFX ? (DFX.hid(i) ? 'hdn' : '') : (g.phase == 'deal' ? 'dl' : '')} ${sel == c ? 'sel' : ''}">${cd(c, my && !g.legal.includes(c) ? 'dim' : '')}</span>`).join('');
       if (handNew !== handHtml) { handHtml = handNew; $('#hand').innerHTML = handNew; }
     }
     if (g.nid != nid) { nid = g.nid; if (g.note) { toast(g.note); $('#hand').classList.add('sw'); setTimeout(() => $('#hand').classList.remove('sw'), 800); } }
@@ -83,16 +84,18 @@ const T = (() => {
     let p = '';
     if (g.phase == 'bid' && g.bidTurn == me) { v = Math.min(2, g.bidMax); p = `ادعای تو:<button onclick="T.ch(-1)">−</button><span class="big" id="bv">${v}</span><button onclick="T.ch(1)">+</button><br><button class="go" onclick="act('bid',T.val())">ثبت ادعا</button>`; }
     else if (g.phase == 'bid') p = `نوبت ادعای ${name(g.bidTurn)}…`;
-    else if (g.phase == 'mir' && g.dealer == me && askSwap && askRid == g.rid && g.rot) p = `اگر بچرخانی، ادعای حریف (<span class="big">${g.rot.theirs}</span>) برای تیم تو می‌شود <span class="big">${g.rot.theirsNew}</span> و ادعای تیم تو (<span class="big">${g.rot.ours}</span>) برای حریف می‌شود <span class="big">${g.rot.oursNew}</span>.<br><button class="go" onclick="T.doSwap()">می‌چرخانم</button><button onclick="T.doOk()">قبول</button>`;
+    else if (g.phase == 'mir' && g.dealer == me && askSwap && askRid == g.rid && g.rot) p = `اگر بچرخانی، ادعای حریف (<span class="big">${g.rot.theirs}</span>) برای تیم تو می‌شود <span class="big">${g.rot.theirsNew}</span> و ادعای تیم تو (<span class="big">${g.rot.ours}</span>) برای حریف می‌شود <span class="big">${g.rot.oursNew}</span>.<br><button class="go" onclick="T.doSwap()">می‌چرخانم</button><button class="go" onclick="T.doSwap(1)">می‌چرخانم + نگیروم ⚠️</button><button onclick="T.doOk()">قبول</button><br><small style="opacity:.75;font-size:11px">نگیروم: حریف به ادعایش برسد، تیم تو منفی و ۲ نمره برای حریف؛ تو زودتر منفی کنی، ۲ نمره برای توست.</small>`;
     else if (g.phase == 'mir' && g.dealer == me) p = `تو میر هستی؛ ادعای باقی‌مانده برای تو: <span class="big">${g.claims[me]}</span><br><button class="go" onclick="act('mir','ok')">قبول</button><button onclick="T.askSwap()">بچرخون</button>`;
     else if (g.phase == 'mir') p = `${name(g.dealer)} (میر) تصمیم می‌گیرد: قبول یا چرخاندن…`;
+    else if (g.phase == 'shuffle') p = 'کارت‌ها بُر می‌خورند…';
+    else if (g.phase == 'deal') p = `پخش کارت‌ها از ${name((g.dealer + 1) % 4)}…`;
     else if (g.phase == 'play' || g.phase == 'trick') p = my ? 'نوبت توست' : `نوبت ${name(g.turn)}`;
     $('#pn').innerHTML = p;
     let o = '';
     if (g.phase == 'countdown') o = `<div class="bn count"><small>بازی شروع می‌شود</small><big>${g.countdown > 0 ? g.countdown : 'شروع!'}</big></div>`;
     const rev = g.rem && g.rem.some(h => h.length) ? `<small>پرهای باقی‌مانده</small><div class="rvl">${[0, 1, 2, 3].map(k => { const q = (me + k) % 4; return `<div class="rr ${q % 2 == mt ? 'm' : 'e'}"><u>${name(q)}</u><div class="rc">${g.rem[q].map(c => cd(c)).join('')}</div></div>`; }).join('')}</div>` : '';
-    if (g.phase == 'deal') o = `<div class="bn"><small>میر این دست</small><big>${name(g.dealer)}</big></div>`;
-    if (g.phase == 'over') o = `<div class="bn sm"><big>${g.res < 0 ? 'مساوی! هر دو تیم به ادعایشان رسیدند' : `تیم ${g.teams[g.res].join(' و ')} این دست را برد`}</big>${rev}</div>`;
+    if (g.phase == 'deal' && !window.DFX) o = `<div class="bn"><small>میر این دست</small><big>${name(g.dealer)}</big></div>`;
+    if (g.phase == 'over') o = `<div class="bn sm"><big>${g.res < 0 ? 'مساوی! هر دو تیم به ادعایشان رسیدند' : `تیم ${g.teams[g.res].join(' و ')} این دست را برد`}</big>${g.pts > 1 ? '<small>⚠️ نگیروم: ۲ نمره</small>' : ''}${rev}</div>`;
     if (g.phase == 'series' && !window.SOC) { const wt = g.ser[0] >= 5 ? 0 : 1; o = `<div class="bn"><small>بازی به پایان رسید</small><big>🏆 تیم ${g.teams[wt].join(' و ')} برنده شد</big><small>نتیجه سری: ${g.ser[0]} – ${g.ser[1]}</small>${rev}<button class="go" onclick="act('again')">بازی مجدد</button></div>`; }
     $('#ov').innerHTML = o;
   }
@@ -121,7 +124,7 @@ const T = (() => {
   return {
     render, val: () => v,
     askSwap: () => { if (!S || !S.g.rot) return act('mir', 'swap'); askSwap = true; askRid = S.g.rid; draw(S); },
-    doSwap: () => { askSwap = false; act('mir', 'swap'); },
+    doSwap: n => { askSwap = false; act('mir', n ? 'swapN' : 'swap'); },
     doOk: () => { askSwap = false; act('mir', 'ok'); }, ch: d => { v = Math.max(0, Math.min(S.g.bidMax, v + d)); $('#bv').textContent = v; },
     hold: i => { const els = document.querySelectorAll('#aw .aw'); els.forEach(e => { if (e.textContent.includes((S.seats[i] || {}).name || '')) e.remove(); }); }
   };
