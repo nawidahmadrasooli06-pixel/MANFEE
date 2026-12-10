@@ -59,13 +59,13 @@ io.on('connection', s => {
     if (r && r.take(s.id, cl(name), token, seat | 0)) s.data.code = code; else s.emit('err', 'این صندلی دیگر خالی نیست');
   });
   s.on('look', l => { const r = R(), i = r ? r.seatOf(s.id) : -1; if (r && i >= 0 && r.seats[i].token == r.host) { r.look = cleanLook(l); r.send(); } });
-  s.on('track', n => { const r = R(), i = r ? r.seatOf(s.id) : -1; n = n | 0; if (r && i >= 0 && r.seats[i].token == r.host && n >= 0 && n <= 2) r.setTrack(n); });
+  s.on('track', n => { const r = R(), i = r ? r.seatOf(s.id) : -1; n = n | 0; if (r && i >= 0 && r.seats[i].token == r.host && n >= 0 && n <= 3) r.setTrack(n); });
   s.on('invite', () => R() && R().invite(s.id));
   // ---- تماشاچی زنده (فقط منفی): اسم نمایشی، فهرست، پیام آماده، تشویق
   s.on('sname', n => { const r = R(); if (r && r.spec.has(s.id)) r.specNames.set(s.id, String(n == null ? '' : n).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20) || 'تماشاچی'); });
   s.on('specList', () => { const r = R(); if (r && (r.seatOf(s.id) >= 0 || r.spec.has(s.id))) s.emit('specList', r.specList()); });
   s.on('msg', i => {
-    const r = R(); i = i | 0; if (!r || i < 0 || i > 9) return; // فقط شمارهٔ پیام آماده؛ چت آزاد نداریم
+    const r = R(); i = i | 0; if (!r || i < 0 || i > 17) return; // فقط شمارهٔ پیام آماده؛ چت آزاد نداریم
     const now = Date.now(); if (now - (s.data.ml || 0) < 1400) return;
     const seat = r.seatOf(s.id);
     if (seat >= 0) { s.data.ml = now; r.live('msgv', { s: seat, m: i }); }
