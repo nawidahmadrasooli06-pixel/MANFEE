@@ -14,12 +14,12 @@
     background:radial-gradient(circle at 50% 50%,rgba(240,182,74,.35) 0 14%,transparent 15%),repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 3px,transparent 3px 7px),linear-gradient(160deg,#1c3a80,#0a1535);
     box-shadow:0 2px 6px #000a;will-change:transform}
   #dfx .dfb::after{content:'CACTUC';position:absolute;left:0;right:0;bottom:3px;text-align:center;font:900 calc(var(--k)*.12)/1 system-ui,sans-serif;letter-spacing:.1em;color:#f0b64a;opacity:.9;direction:ltr}
-  #dfx .sh{animation:dfShuf var(--d) ease-in-out var(--l) infinite}
-  @keyframes dfShuf{
+  #dfx .sh{animation:dfRif var(--d) cubic-bezier(.45,.05,.4,1) var(--l) infinite}
+  @keyframes dfRif{
     0%{transform:translate(0,0) rotate(0)}
-    25%{transform:translate(var(--x1),var(--y1)) rotate(var(--r1))}
-    50%{transform:translate(var(--x2),var(--y2)) rotate(var(--r2))}
-    75%{transform:translate(var(--x3),var(--y3)) rotate(var(--r3))}
+    20%{transform:translate(var(--sx),var(--sy)) rotate(var(--sr))}
+    44%{transform:translate(var(--sx),0) rotate(var(--sr))}
+    72%{transform:translate(calc(var(--sx)*.3),calc(var(--sy)*-.35)) rotate(0)}
     100%{transform:translate(0,0) rotate(0)}}
   .pl .ngi{font-style:normal;color:#f0b64a;font-size:9px;opacity:.9;margin-inline-start:4px}
   #hand span.hdn{visibility:hidden}
@@ -61,14 +61,14 @@
     clear(); F.mode = 'shuf'; F.rid = st.g.rid; F.rev = 0;
     geo = measure(st);
     layer = document.createElement('div'); layer.id = 'dfx'; document.body.appendChild(layer);
-    for (let i = 0; i < 18; i++) {
-      const e = mk('sh'), s = e.style;
-      for (let j = 1; j <= 3; j++) {
-        s.setProperty('--x' + j, R(-geo.ax, geo.ax).toFixed(1) + 'px');
-        s.setProperty('--y' + j, R(-geo.ay, geo.ay).toFixed(1) + 'px');
-        s.setProperty('--r' + j, R(-38, 38).toFixed(1) + 'deg');
-      }
-      s.setProperty('--d', R(.7, 1.15).toFixed(2) + 's'); s.setProperty('--l', '-' + R(0, 1).toFixed(2) + 's'); s.zIndex = String((Math.random() * 20) | 0);
+    // بُر جدید (ریفل): دسته دو نیم می‌شود، کارت‌ها یکی‌درمیان لای هم می‌روند؛ همه‌چیز فقط در میانهٔ تخته و بین کادرها می‌ماند
+    const N = 16, sx = Math.max(10, Math.min(geo.ax * .9, geo.k * .85)), sy = Math.max(3, Math.min(geo.ay * .8, geo.k * .3));
+    for (let i = 0; i < N; i++) {
+      const e = mk('sh'), s = e.style, left = i % 2 === 0;
+      s.setProperty('--sx', (left ? -sx : sx).toFixed(1) + 'px');
+      s.setProperty('--sy', (-sy * (left ? .6 : 1)).toFixed(1) + 'px');
+      s.setProperty('--sr', (left ? -R(3, 7) : R(3, 7)).toFixed(1) + 'deg');
+      s.setProperty('--d', '1.25s'); s.setProperty('--l', (i * 0.022).toFixed(3) + 's'); s.zIndex = String(i);
       deck.push(e);
     }
   }
