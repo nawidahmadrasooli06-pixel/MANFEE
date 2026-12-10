@@ -129,10 +129,10 @@ let roomPlaying = false, userStopped = false, needTap = false, unlocked = false;
 
 /* ===== منفی و حکم: آهنگ بی‌کلام منو + موزیک فارسی گروهی =====
    - آهنگ بی‌کلام (theme.mp3) فقط در منو و لابی پخش می‌شود و با ورود به تخته بازی خاموش می‌شود.
-   - دو موزیک فارسی فقط وقتی پخش می‌شوند که میزبان «پخش برای همه» را بزند.
+   - سه موزیک فارسی فقط وقتی پخش می‌شوند که میزبان «پخش برای همه» را بزند.
    - قطع و وصل با دکمهٔ پایین-چپ فقط برای خود همان بازیکن است و چیزی را برای دیگران تغییر نمی‌دهد.
-   - نام دو فایل موزیک را فقط همین‌جا عوض کن (فایل‌ها داخل پوشهٔ public). */
-const FA_SRC = { 1: 'persian1.m4a', 2: 'persian2.m4a' };
+   - نام سه فایل موزیک را فقط همین‌جا عوض کن (فایل‌ها داخل پوشهٔ public). */
+const FA_SRC = { 1: 'farsi1.mp3', 2: 'farsi2.mp3', 3: 'farsi3.mp3' };
 let gTrack = 0, gPlaying = false, gOff = false, gRoom = '', faLocalAt = 0, faErrShown = false;
 const onBoard = () => document.body.classList.contains('ingame');
 const isHost = () => inRoom() && !!st.host && !st.isSpec;
@@ -374,7 +374,7 @@ function faSettingsHTML(row, selStyle) {
   const btn = 'padding:8px 10px; border:none; border-radius:10px; font-weight:bold; cursor:pointer; flex:1;';
   if (isHost()) return `<div style="border:1px solid #2d5a55; border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:8px;">
           <div style="color:#f0b64a; font-weight:bold;">🎶 موزیک فارسی برای همه (میزبان)</div>
-          <div style="${row}"><span>آهنگ:</span><select id="faSel" style="${selStyle}"><option value="1"${gTrack !== 2 ? ' selected' : ''}>موزیک فارسی ۱</option><option value="2"${gTrack === 2 ? ' selected' : ''}>موزیک فارسی ۲</option></select></div>
+          <div style="${row}"><span>آهنگ:</span><select id="faSel" style="${selStyle}"><option value="1"${gTrack === 2 || gTrack === 3 ? '' : ' selected'}>موزیک فارسی ۱</option><option value="2"${gTrack === 2 ? ' selected' : ''}>موزیک فارسی ۲</option><option value="3"${gTrack === 3 ? ' selected' : ''}>موزیک فارسی ۳</option></select></div>
           <div style="display:flex; gap:8px;"><button style="${btn} background:#f0b64a; color:#000;" onclick="faPlayAll()">▶ پخش برای همه</button><button style="${btn} background:#3a2a2a; color:#fff;" onclick="faStopAll()">⏹ توقف برای همه</button></div>
           <div id="faStatus" style="font-size:12px; opacity:.85;">${faStatusText()}</div>
           <div style="font-size:11px; opacity:.7;">هر بازیکن می‌تواند با دکمهٔ پایین-چپ فقط صدای خودش را قطع یا وصل کند.</div>
