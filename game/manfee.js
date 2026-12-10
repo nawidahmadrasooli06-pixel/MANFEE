@@ -1,5 +1,32 @@
 const { suit, deck, sortHand, winner } = require('./cards');
 const bot = require('./bot');
+// ---- بُر منصفانه: دست‌های خیلی خراب یا خیلی قوی و تیم‌های نابرابر کنار گذاشته می‌شوند؛ میر (دیلر) هم دستِ بدِ خطرناک نمی‌گیرد
+function strength(h) {
+  const by = [[], [], [], []]; h.forEach(c => by[suit(c)].push(c % 13));
+  const n0 = by[0].length; let t = 0;
+  for (let s = 0; s < 4; s++) {
+    const r = by[s], n = r.length, has = k => r.includes(k);
+    if (s === 0) {
+      if (has(12)) t += 1; if (has(11)) t += n >= 2 ? .9 : .5; if (has(10)) t += n >= 3 ? .7 : .2; if (has(9)) t += n >= 4 ? .4 : 0;
+      t += Math.max(0, n - 3) * .7;
+    } else {
+      if (has(12)) t += 1; if (has(11)) t += n >= 2 ? .7 : .3; if (has(10)) t += n >= 3 ? .3 : .05;
+      if (n === 0 && n0 >= 2) t += 1; else if (n === 1 && n0 >= 3) t += .5;
+    }
+  }
+  return t;
+}
+function fairDeck(dealer) {
+  let best = null, bs = 1e9;
+  for (let k = 0; k < 400; k++) {
+    const d = deck(), v = [0, 1, 2, 3].map(i => strength(d.slice(i * 13, i * 13 + 13)));
+    const mn = Math.min(...v), mx = Math.max(...v), td = Math.abs(v[0] + v[2] - v[1] - v[3]);
+    const pen = Math.max(0, 1.6 - mn) * 3 + Math.max(0, mx - 6) * 2 + Math.max(0, mx - mn - 3.8) * 2 + Math.max(0, td - 2.4) * 2 + Math.max(0, 2.4 - v[dealer]) * 3;
+    if (pen === 0) return d;
+    if (pen < bs) { bs = pen; best = d; }
+  }
+  return best;
+}
 const SHUF_MS = 5000, DEAL_MS = 5800; // بُر ۵ ثانیه‌ای و پخش کارت‌ها (انیمیشن‌ها سمت گوشی‌اند)
 const OPEN_MS = 10200; // مدت افتتاحیهٔ سینمایی (فقط یک تایمر ساده؛ انیمیشن سمت گوشی است)
 // seats 0..3 ; play order goes seat -> seat+1 (to the right) ; teams = seat%2
@@ -22,7 +49,7 @@ class Game {
   newHand() {
     this.disarm(); this.timers.forEach(clearTimeout); this.timers = [];
     this.dealer = (this.dealer + 1) % 4;
-    const d = deck();
+    const d = fairDeck(this.dealer);
     this.hands = [0, 1, 2, 3].map(i => sortHand(d.slice(i * 13, i * 13 + 13)));
     Object.assign(this, { claim: [0, 0, 0, 0], taken: [0, 0, 0, 0], trick: [], last: null, res: null, note: '', win: -1, bi: 0, phase: 'countdown', countdown: 3, ngi: false, pts: 1 });
     this.rid++;
