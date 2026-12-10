@@ -8,7 +8,7 @@
   if (p.indexOf('fiskoot') >= 0 || p.indexOf('ludo') >= 0) return; // فقط منفی
   const $ = id => document.getElementById(id);
   const hasSt = () => typeof st !== 'undefined' && st;
-  const MSGS = ['😂 ترکیدم از خنده!', '🔥 چه بازی‌ای!', '👏 آفرین!', '😵 گیج شدم!', '❤️ دمت گرم!', '👀 حواسم به توست!', '🤯 این دیگه چی بود؟', '🤩 بازی عالیه!', '🫠 تسلیم نشدم!', '🎯 چه حرکت خوبی!'];
+  const MSGS = ['خیر و خیرت 😁', 'نبودک هین 😂', 'نلومبه 😂', 'بالا کو تو 😅', 'ته بیا مشتری شیم 😆', 'نخورده بودی 🤣', 'جانوم جانوم بگردوم 😘', 'رد آخر 🤣', 'بله بیایک 😂🤣', 'خشم آمد 😂🍷', 'صحیه فیض احمد 🤣', 'سری بودی دیونه 😂', 'خلله جوان 🤣😂', 'صحیه تانگ مه 🤣😂', 'دمت گرم 😘', 'بترقیدوم ازخنده 🤣', '😍❤️‍🔥', '😂😂🤣'];
   const CHEER = ['👏', '🔥', '❤️', '😮'];
   const L = window.LIVE = {};
 
@@ -24,7 +24,7 @@
   #lvMsgBtn{position:fixed;z-index:55;right:8px;display:none;flex-direction:column;align-items:center;justify-content:center;min-width:62px;padding:3px 6px 4px;border-radius:12px;border:1px solid #f0b64a88;background:#0b1f1ecc;color:#fff;font:inherit;line-height:1.15}
   #lvMsgBtn span{font-size:17px}#lvMsgBtn small{font-size:10px;font-weight:700}
   #lvMsgBtn.cd{opacity:.45}
-  #lvPanel{position:fixed;z-index:60;right:8px;display:none;width:min(300px,92vw);background:rgba(6,10,14,.95);border:1px solid #f0b64a99;border-radius:14px;padding:6px;direction:rtl;box-shadow:0 6px 18px #000a}
+  #lvPanel{position:fixed;z-index:60;right:8px;display:none;width:min(300px,92vw);box-sizing:border-box;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:rgba(6,10,14,.95);border:1px solid #f0b64a99;border-radius:14px;padding:6px;direction:rtl;box-shadow:0 6px 18px #000a}
   #lvPanel .g{display:grid;grid-template-columns:1fr 1fr;gap:5px}
   #lvPanel button{font:inherit;font-size:11.5px;color:#fff;background:#12302a;border:1px solid #ffffff22;border-radius:10px;padding:7px 4px;line-height:1.3}
   #lvPanel button:active{background:#1e4a40}
@@ -124,7 +124,7 @@
     btn.style.display = inG ? 'flex' : 'none';
     if (!inG) { closePanel(); return; }
     btn.style.bottom = (baseBottom() + 46) + 'px'; // دقیقاً بالای «تپ»
-    if (panelOpen) panel.style.bottom = (baseBottom() + 46 + btn.offsetHeight + 6) + 'px';
+    if (panelOpen) { const bt = baseBottom() + 46 + btn.offsetHeight + 6; panel.style.bottom = bt + 'px'; panel.style.maxHeight = Math.max(140, innerHeight - bt - 70) + 'px'; }
   }
   function closePanel() { panelOpen = false; panel.style.display = 'none'; }
   function buildPanel() {
@@ -139,7 +139,7 @@
   });
   panel.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (Date.now() < until) return;
+    if (Date.now() < until) { closePanel(); return; }
     if (b.dataset.i != null) sk.emit('msg', +b.dataset.i);
     else if (b.dataset.k != null) sk.emit('sreact', +b.dataset.k);
     else return;
