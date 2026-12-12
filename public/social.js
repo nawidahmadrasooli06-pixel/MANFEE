@@ -273,10 +273,60 @@
     requestAnimationFrame(frame);
   }
   S.hideEnd = function () { const e = $$('endScr'); if (e) e.remove(); S.endKey = ''; };
+  /* ---------- اجرای ۲۰ ثانیه‌ای پایان بازی (فقط منفی و حکم)؛ بعدش دکمه‌ها مثل قبل ---------- */
+  (function () {
+    const st = document.createElement('style');
+    st.textContent = `.fin{position:absolute;inset:0;z-index:5;background:radial-gradient(ellipse at 50% 40%,#1a1030f5,#04030af8 78%);overflow:hidden;animation:finOut .6s 19.4s ease forwards}
+    .fin .fl{position:absolute;left:50%;top:-20%;width:140%;height:140%;margin-left:-70%;background:conic-gradient(from 0deg at 50% 50%,#ffd76a00,#ffd76a22,#ffd76a00 18%,#ffd76a00 50%,#ffd76a1c,#ffd76a00 68%);animation:finSpin 9s linear infinite;pointer-events:none}
+    .fin .fs{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 18px;text-align:center;opacity:0;animation:finS var(--d) ease both;animation-delay:var(--s)}
+    .fin .f1{font-size:24px;font-weight:900;color:#ffe9a8;text-shadow:0 0 16px #ffb02e}
+    .fin .fdots{font-size:30px;letter-spacing:8px;color:#ffd76a;animation:finDots 1s steps(4) infinite}
+    .fin .f2{font-size:16px;font-weight:800;color:#cfe3ff}
+    .fin .fsc{font-size:64px;font-weight:900;color:#fff;text-shadow:0 0 22px #ffb02e;direction:ltr}
+    .fin .f3{font-size:14px;color:#ffd76a;font-weight:800}
+    .fin .crown{font-size:62px;animation:finDrop .9s cubic-bezier(.2,1.5,.4,1) both;animation-delay:inherit}
+    .fin .fw{display:flex;gap:14px;justify-content:center;width:100%;max-width:340px;animation:finZoom .7s cubic-bezier(.2,1.3,.4,1) both;animation-delay:inherit}
+    .fin .fl2{font-size:15px;font-weight:800;color:#ffe9c9;line-height:1.8}
+    .fin .fx{font-size:22px;font-weight:900;color:#ffd76a;text-shadow:0 0 14px #ff8a00}
+    @keyframes finS{0%{opacity:0;transform:translateY(16px) scale(.96)}9%{opacity:1;transform:none}91%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+    @keyframes finOut{to{opacity:0;visibility:hidden}}@keyframes finSpin{to{transform:rotate(360deg)}}
+    @keyframes finDots{from{opacity:.2}to{opacity:1}}
+    @keyframes finDrop{from{transform:translateY(-120px) scale(.5);opacity:0}to{transform:none;opacity:1}}
+    @keyframes finZoom{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}`;
+    document.head.appendChild(st);
+  })();
+  function finale(d, s, i, win, lose) {
+    const av = (k, big) => `<div style="flex:1;text-align:center">${avHTML(k, s.seats[k], big)}<div style="font-weight:800;margin-top:4px;font-size:${big ? 17 : 14}px;color:${big ? '#ffd76a' : '#e8e8e8'}">${nameOf(s.seats[k])}</div></div>`;
+    const mine = !s.isSpec && (s.me & 1) === i.win;
+    const f = document.createElement('div'); f.className = 'fin';
+    f.innerHTML = `<div class="fl"></div>
+      <div class="fs" style="--s:0s;--d:2.7s"><div class="f1">${s.isSpec ? 'و برنده‌ی این بازی…' : 'نتیجه‌ی بازی…'}</div><div class="fdots">• • •</div></div>
+      <div class="fs" style="--s:2.7s;--d:4.4s"><div class="f2">نتیجه‌ی نهایی</div><div class="fsc"><span id="finA">0</span> – <span id="finB">0</span></div><div class="f3">${i.unit}</div></div>
+      <div class="fs" style="--s:7.1s;--d:6.2s"><div class="crown">👑</div><div class="f2">🏆 تیم برنده</div><div class="fw">${win.map(k => av(k, true)).join('')}</div><div class="fl2">${s.isSpec ? '' : (mine ? 'تبریک! تیم شما برد 🎉' : 'این بار نشد؛ دفعه‌ی بعد جبران می‌کنی 💪')}</div></div>
+      <div class="fs" style="--s:13.3s;--d:4s"><div class="f2">بازندگان</div><div class="fw">${lose.map(k => av(k, false)).join('')}</div><div class="fl2">دمشان گرم، دفعه‌ی بعد جبران می‌کنند 😘</div></div>
+      <div class="fs" style="--s:17.3s;--d:2.7s"><div class="fx">آماده‌ی بازی بعدی؟ 🔥</div></div>`;
+    d.appendChild(f);
+    setTimeout(() => {
+      const a = f.querySelector('#finA'), b = f.querySelector('#finB'), t0 = performance.now();
+      const step = t => { const k = Math.min(1, (t - t0) / 1400); if (a) a.textContent = Math.round(i.a * k); if (b) b.textContent = Math.round(i.b * k); if (k < 1 && f.isConnected) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }, 2900);
+    setTimeout(() => f.remove(), 20100);
+  }
+  function openReplay(s) {
+    const rp = GAME === 'mf' ? (s.g && s.g.rp) : s.rp;
+    if (!rp || !rp.length || !window.RPL) return;
+    const RKM = '2 3 4 5 6 7 8 9 10 J Q K A'.split(' ');
+    const card = c => GAME === 'mf' ? (window.CF ? CF.card(RKM[c % 13], c / 13 | 0, '') : '') : (typeof cel === 'function' ? cel(c, '') : '');
+    const trump = GAME === 'fk' ? ((typeof SU !== 'undefined' && rp[0] && rp[0].tr != null) ? SU[rp[0].tr] + ' ' + SN[rp[0].tr] : '') : 'پیک ♠';
+    RPL.open({ tricks: rp, me: s.isSpec ? 0 : s.me, names: [0, 1, 2, 3].map(k => nameOf(s.seats[k])), card, trump });
+  }
   function showEnd(s, i) {
     S.hideEnd(); S.endKey = i.key;
     const win = [], lose = [];
     for (let k = 0; k < 4; k++) (k % 2 === i.win ? win : lose).push(k);
+    const rpd = GAME === 'mf' ? (s.g && s.g.rp) : (GAME === 'fk' ? s.rp : null);
+    const rpBtn = (rpd && rpd.length && window.RPL) ? '<button data-a="replay" style="grid-column:1/-1">🎬 بازپخش آخرین دست</button>' : '';
     const card = (k, big) => { const x = s.seats[k]; return `<div style="flex:1;text-align:center">${avHTML(k, x, big)}<div style="font-weight:800;margin-top:4px;font-size:${big ? 17 : 14}px;color:${big ? '#ffd76a' : '#e8e8e8'}">${nameOf(x)}</div></div>`; };
     const d = document.createElement('div'); d.id = 'endScr'; d.className = 'endS ' + (GAME === 'mf' ? 'mfE' : 'fkE');
     d.innerHTML = `<canvas id="endCv"></canvas><div class="endBox">
@@ -284,18 +334,25 @@
       <div class="endT">🏆 تیم برنده</div><div class="endW">${win.map(k => card(k, true)).join('')}</div>
       <div class="endScore">${i.a} – ${i.b}<small>اختلاف ${i.a - i.b} ${i.unit}</small></div>
       <div class="endT" style="opacity:.8;font-size:13px">بازندگان</div><div class="endL">${lose.map(k => card(k, false)).join('')}</div>
-      <div class="endBtns"><button data-a="home">↩ بازگشت به انتخاب بازی</button><button data-a="set">⚙️ تنظیمات</button><button class="go" data-a="again">🔄 شروع مجدد</button><button data-a="share">🔗 اشتراک‌گذاری ربات</button></div></div>`;
+      <div class="endBtns"><button data-a="home">↩ بازگشت به انتخاب بازی</button><button data-a="set">⚙️ تنظیمات</button><button class="go" data-a="again">🔄 شروع مجدد</button><button data-a="share">🔗 اشتراک‌گذاری ربات</button>${rpBtn}</div></div>`;
     d.addEventListener('click', e => {
       const a = e.target.dataset.a; if (!a) return;
       if (a === 'id') S.idMenu();
       else if (a === 'home') location.href = '/';
       else if (a === 'set') { if (typeof openSettingsModal === 'function') openSettingsModal(); }
       else if (a === 'share') shareBot();
+      else if (a === 'replay') openReplay(s);
       else if (a === 'again') { if (s.host && hasSk()) sk.emit('again'); else toast('فقط میزبان می‌تواند شروع مجدد بزند'); }
     });
     document.body.appendChild(d);
-    fireworks($$('endCv'), performance.now() + 11000);
-    try { window.VIP && VIP.cine(d, { kind: 'team', win: s.isSpec ? null : ((s.me & 1) === i.win), names: win.map(k => nameOf(s.seats[k])) }); } catch (e) { }
+    if (GAME === 'mf' || GAME === 'fk') {
+      const cv = $$('endCv'); if (cv) cv.style.zIndex = 6;
+      fireworks(cv, performance.now() + 17000);
+      try { finale(d, s, i, win, lose); } catch (e) { }
+    } else {
+      fireworks($$('endCv'), performance.now() + 11000);
+      try { window.VIP && VIP.cine(d, { kind: 'team', win: s.isSpec ? null : ((s.me & 1) === i.win), names: win.map(k => nameOf(s.seats[k])) }); } catch (e) { }
+    }
   }
   function showEndLd(s, i) {
     S.hideEnd(); S.endKey = i.key;
