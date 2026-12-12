@@ -21,7 +21,7 @@ module.exports = function (io) {
   const view = (r, i, sp) => ({
     code: r.code, ph: r.phase, me: i, host: !sp && r.seats[i].token === r.host, hostName: (r.seats.find(x => x && x.token === r.host) || {}).name || '', spec: r.spec.size, isSpec: !!sp, low: r.aceLow,
     seats: r.seats.map((s, k) => s && { n: s.name, b: s.bot, on: s.on, k: r.hands[k].length }),
-    hand: (sp || r.phase == 'shuf') ? [] : r.hands[i], tr: r.trump, hk: r.hk, dl: r.dl, turn: r.phase == 'play' ? r.turn : -1,
+    hand: (sp || r.phase == 'cut' || r.phase == 'shuf' || r.phase == 'rdy') ? [] : r.hands[i], sty: r.sty | 0, rp: r.phase == 'over' ? (r.rec || []) : null, tr: r.trump, hk: r.hk, dl: r.dl, turn: r.phase == 'play' ? r.turn : -1,
     trick: r.trick, w: r.phase == 'tr' ? winner(r.trick, r.trump) : -1, last: r.last, tw: r.tw, sc: r.sc,
     pk: r.pick && { f: r.pick.f, t: r.pick.turn }, look: r.look, track: r.track, playing: !!r.playing, paused: !!r.paused, res: r.res, wait: r.wait, cnt: r.cnt,
     lg: (!sp && r.phase == 'play' && r.turn === i) ? legal(r, i) : null
@@ -69,7 +69,9 @@ module.exports = function (io) {
     if (p == 'count') at(1000, () => { if (--r.cnt <= 0) { r.phase = 'hint'; step(r); } else step(r); });
     else if (p == 'hint') at(5200, () => { r.phase = 'pick'; r.pick = { deck: r.pick.deck, f: [], turn: 0 }; step(r); });
     else if (p == 'hk') at(3000, () => startDeal(r));
-    else if (p == 'shuf') at(1800, () => { r.phase = 'trump'; step(r); });
+    else if (p == 'cut') at(hkBot(r) ? 1100 : 12000, () => cutGo(r));
+    else if (p == 'shuf') at(5200, () => { r.phase = 'rdy'; step(r); });
+    else if (p == 'rdy') at(hkBot(r) ? 900 : 10000, () => rdyGo(r));
     else if (p == 'deal') at(2500, () => { r.phase = 'play'; r.turn = r.hk; step(r); });
     else if (p == 'tr') at(1500, () => endTrick(r));
     else if (p == 'res') at(7000, () => { r.hk = r.res.nhk; r.dl = (r.hk + 3) % 4; startDeal(r); });
@@ -93,7 +95,10 @@ module.exports = function (io) {
     if (Rk(c) == (r.aceLow ? 1 : 14)) { r.hk = seat; r.dl = (seat + 3) % 4; r.phase = 'hk'; } else r.pick.turn = (seat + 1) % 4;
     step(r);
   }
-  function startDeal(r) { r.deck = mk(r.aceLow); r.hands = [[], [], [], []]; r.mem = newMem(); r.hands[r.hk] = r.deck.splice(0, 5); r.trump = null; r.tw = [0, 0]; r.trick = []; r.last = null; r.res = null; r.phase = 'shuf'; step(r); }
+  function startDeal(r) { r.deck = mk(r.aceLow); r.hands = [[], [], [], []]; r.mem = newMem(); r.hands[r.hk] = r.deck.splice(0, 5); r.trump = null; r.tw = [0, 0]; r.trick = []; r.last = null; r.res = null; r.rec = []; r.phase = 'cut'; step(r); }
+  const hkBot = r => !!(r.seats[r.hk] && r.seats[r.hk].bot);
+  function cutGo(r) { if (r.phase !== 'cut') return; r.sty = (Math.random() * 3) | 0; r.phase = 'shuf'; step(r); }
+  function rdyGo(r) { if (r.phase !== 'rdy') return; r.phase = 'trump'; step(r); }
   function setTrump(r, t) {
     if (r.paused || r.phase != 'trump' || !(t >= 0 && t < 4)) return; r.trump = t;
     for (let p = 0; p < 4; p++) r.hands[p].push(...r.deck.splice(0, 13 - r.hands[p].length));
@@ -109,7 +114,7 @@ module.exports = function (io) {
     step(r); return true;
   }
   function endTrick(r) {
-    const w = winner(r.trick, r.trump); r.last = { cards: r.trick, w }; r.tw[w % 2]++; r.trick = [];
+    const w = winner(r.trick, r.trump); (r.rec = r.rec || []).push({ c: r.trick.map(x => [x.p, x.c]), w, tr: r.trump }); r.last = { cards: r.trick, w }; r.tw[w % 2]++; r.trick = [];
     if (r.tw[0] >= 7 || r.tw[1] >= 7) {
       const ht = r.hk % 2, wt = r.tw[0] >= 7 ? 0 : 1, o = 1 - wt; let pts = 1, kind = 'برد عادی';
       if (wt == ht) { if (r.tw[o] == 0) { pts = 3; kind = 'کت‌فیسی 🔥'; } } else if (r.tw[ht] == 0) { pts = 7; kind = 'کدرنگ 💥'; }
@@ -155,6 +160,7 @@ module.exports = function (io) {
       r.sc = [0, 0]; r.phase = 'count'; r.cnt = 3; r.pick = { deck: mk(r.aceLow), f: [], turn: 0 }; step(r);
     });
     so.on('flip', i => { const r = R(), s = r ? seatOf(r, tk()) : -1; if (s >= 0) flip(r, s, i | 0); });
+    so.on('cutgo', () => { const r = R(), s = r ? seatOf(r, tk()) : -1; if (r && s >= 0 && s === r.hk && !r.paused) { if (r.phase === 'cut') cutGo(r); else if (r.phase === 'rdy') rdyGo(r); } });
     so.on('trump', t => { const r = R(), s = r ? seatOf(r, tk()) : -1; if (s >= 0 && s == r.hk) setTrump(r, t | 0); });
     so.on('play', (c, sig) => {
       const r = R(), s = r ? seatOf(r, tk()) : -1; if (s < 0) return;
