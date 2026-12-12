@@ -85,6 +85,7 @@ io.on('connection', s => {
   s.on('sub', i => R() && R().sub(s.id, i | 0));
   s.on('start', opts => R() && R().start(s.id, !!(opts && opts.forceBots)));
   s.on('bid', n => { const r = R(), i = r && r.seatOf(s.id); if (r && r.g && i >= 0) r.g.bid(i, +n); });
+  s.on('cutgo', () => { const r = R(), i = r && r.seatOf(s.id); if (r && r.g && i >= 0) r.g.cutgo(i); });
   s.on('mir', a => { const r = R(), i = r && r.seatOf(s.id); if (r && r.g && i >= 0) r.g.mir(i, a); });
   s.on('play', (c, sig) => {
     const r = R(), i = r && r.seatOf(s.id); if (!(r && r.g && i >= 0)) return;
