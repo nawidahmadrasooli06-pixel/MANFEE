@@ -125,8 +125,22 @@
     }, true);
 
     /* ---- صفحهٔ خوشامد پنج‌ثانیه‌ای؛ همراه با نوار پیشرفت ---- */
+    // تم شب یلدا: فقط تا پایان ۲۱ دسامبر ۲۰۲۶ نمایش داده می‌شود و بعد خودش خاموش است
+    let yalda = '';
+    if (new Date() < new Date(2026, 11, 22)) {
+      const st = document.createElement('style');
+      st.textContent = `#infSplash{overflow:hidden}
+      #infSplash .yld{margin-top:10px;text-align:center;font-weight:900;font-size:17px;color:#ff8c9a;text-shadow:0 0 14px #ff2d55aa,0 0 4px #000;animation:yPulse 1.6s ease-in-out infinite}
+      #infSplash .yld small{display:block;margin-top:3px;font-size:13px;font-weight:800;color:#ffd0d6}
+      #infSplash .yw{position:absolute;top:-34px;font-size:24px;pointer-events:none;opacity:.9;animation:yFall linear infinite;will-change:transform}
+      @keyframes yFall{to{transform:translateY(115vh) rotate(260deg)}}
+      @keyframes yPulse{50%{transform:scale(1.05);filter:brightness(1.25)}}`;
+      document.head.appendChild(st); setTimeout(() => st.remove(), 5200);
+      yalda = '<div class="yld">یلدا پیشاپیش مبارک 😍🍉<small>۲۱ دسامبر شب یلدا 🍉😍</small></div>' +
+        [6, 18, 31, 44, 57, 70, 83, 93].map((x, i) => `<i class="yw" style="left:${x}%;animation-duration:${(3.6 + (i % 4) * .5).toFixed(1)}s;animation-delay:${(i * .35).toFixed(2)}s;font-style:normal">${i % 3 === 1 ? '🍎' : '🍉'}</i>`).join('');
+    }
     const sp = document.createElement('div'); sp.id = 'infSplash';
-    sp.innerHTML = '<div class="fan">' + [-44, -22, 0, 22, 44].map(r => `<i style="--r:${r}deg">${emblem('fanCardLogo')}<small class="fanBrand">CACTUC</small></i>`).join('') + '</div>' + emblem('em') + '<div class="tt">VIP · CACTUC</div><div class="tt2">سلام دوست عزیز، به بازی خوش آمدی!<br>امیدواریم کنار دوستانت خوش بگذرانی.</div><div class="bar"><i></i></div>';
+    sp.innerHTML = '<div class="fan">' + [-44, -22, 0, 22, 44].map(r => `<i style="--r:${r}deg">${emblem('fanCardLogo')}<small class="fanBrand">CACTUC</small></i>`).join('') + '</div>' + emblem('em') + '<div class="tt">VIP · CACTUC</div><div class="tt2">سلام دوست عزیز، به بازی خوش آمدی!<br>امیدواریم کنار دوستانت خوش بگذرانی.</div>' + yalda + '<div class="bar"><i></i></div>';
     body.appendChild(sp); setTimeout(() => sp.remove(), 5000);
   } catch (e) { console.log('inferno fx off', e); }
 })();
