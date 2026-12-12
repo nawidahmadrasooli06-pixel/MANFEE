@@ -27,7 +27,8 @@ function fairDeck(dealer) {
   }
   return best;
 }
-const SHUF_MS = 5000, DEAL_MS = 5800; // بُر ۵ ثانیه‌ای و پخش کارت‌ها (انیمیشن‌ها سمت گوشی‌اند)
+const SHUF_MS = 5200, DEAL_MS = 5800, REVEAL_MS = 5900; // کات+بُر، پخش کارت‌ها و رو شدن آهستهٔ دست (انیمیشن‌ها سمت گوشی‌اند)
+const CUT_WAIT = 12000, RDY_WAIT = 10000; // مهلت کلیک میر (اگر کلیک نکرد خودکار ادامه می‌دهد تا بازی نخوابد)
 const OPEN_MS = 10200; // مدت افتتاحیهٔ سینمایی (فقط یک تایمر ساده؛ انیمیشن سمت گوشی است)
 // seats 0..3 ; play order goes seat -> seat+1 (to the right) ; teams = seat%2
 class Game {
@@ -51,19 +52,38 @@ class Game {
     this.dealer = (this.dealer + 1) % 4;
     const d = fairDeck(this.dealer);
     this.hands = [0, 1, 2, 3].map(i => sortHand(d.slice(i * 13, i * 13 + 13)));
+    this.rec = [];
     Object.assign(this, { claim: [0, 0, 0, 0], taken: [0, 0, 0, 0], trick: [], last: null, res: null, note: '', win: -1, bi: 0, phase: 'countdown', countdown: 3, ngi: false, pts: 1 });
     this.rid++;
     this.order = [1, 2, 3, 4].map(k => (this.dealer + k) % 4);
     if (this.opening) { this.opening = false; this.phase = 'opening'; this.emit(); this.openingStep(); return; }
     this.shuffleStep();
   }
+  // ۱) صفحه تاریک و منتظر کلیک میر (کات)  ۲) کات + بُر  ۳) دوباره تاریک و منتظر کلیک میر (پخش)  ۴) پخش  ۵) رو شدن آهستهٔ دست
   shuffleStep() {
+    this.phase = 'cut'; this.emit();
+    this.later(() => { if (this.phase === 'cut') this.cutGo(); }, this.bot[this.dealer] ? 1100 : CUT_WAIT);
+  }
+  cutGo() {
+    this.sty = (Math.random() * 3) | 0; // یکی از سه مدل بُر
     this.phase = 'shuffle'; this.emit();
-    this.later(() => { if (this.phase === 'shuffle') this.dealStep(); }, SHUF_MS);
+    this.later(() => { if (this.phase === 'shuffle') this.rdyStep(); }, SHUF_MS);
+  }
+  rdyStep() {
+    this.phase = 'rdy'; this.emit();
+    this.later(() => { if (this.phase === 'rdy') this.dealStep(); }, this.bot[this.dealer] ? 900 : RDY_WAIT);
+  }
+  cutgo(s) {
+    if (this.stopped || s !== this.dealer) return;
+    if (this.phase === 'cut') this.cutGo(); else if (this.phase === 'rdy') this.dealStep();
   }
   dealStep() {
     this.phase = 'deal'; this.emit();
-    this.later(() => { if (this.phase === 'deal') { this.phase = 'bid'; this.bidStep(); } }, DEAL_MS);
+    this.later(() => {
+      if (this.phase !== 'deal') return;
+      this.phase = 'reveal'; this.emit();
+      this.later(() => { if (this.phase === 'reveal') { this.phase = 'bid'; this.bidStep(); } }, REVEAL_MS);
+    }, DEAL_MS);
   }
   openingStep() {
     if (this.phase !== 'opening') return;
@@ -170,6 +190,7 @@ class Game {
   }
   resolve() {
     const w = this.win;
+    this.rec.push({ c: this.trick.map(x => [x.s, x.c]), w });
     this.taken[w]++; this.last = { cards: this.trick, w }; this.trick = []; this.turn = w; this.win = -1;
     if (this.ngi) { const o = 1 - (this.dealer % 2); if (this.tt(o) >= this.tc(o)) return this.finish(o, 2); } // حریف (حتی مساوی) به ادعایش رسید: تیم میر منفی، ۲ نمره
     for (const t of [0, 1]) if (this.tt(t) > this.tc(t)) return this.finish(t, this.ngi ? 2 : 1);
@@ -195,8 +216,10 @@ class Game {
     this.stopped = false; const P = this.phase;
     if (P == 'opening') this.openingStep();
     else if (P == 'countdown') this.countdownStep();
-    else if (P == 'shuffle') this.shuffleStep();
-    else if (P == 'deal') this.later(() => { this.phase = 'bid'; this.bidStep(); }, 1000);
+    else if (P == 'cut') this.shuffleStep();
+    else if (P == 'shuffle') this.later(() => { if (this.phase === 'shuffle') this.rdyStep(); }, 1500);
+    else if (P == 'rdy') this.rdyStep();
+    else if (P == 'deal' || P == 'reveal') this.later(() => { if (this.phase === 'deal' || this.phase === 'reveal') { this.phase = 'bid'; this.bidStep(); } }, 1000);
     else if (P == 'bid') this.bidStep();
     else if (P == 'mir') this.mirStep();
     else if (P == 'mirReview') this.mirReviewStep();
@@ -205,10 +228,10 @@ class Game {
     else if (P == 'over') this.later(() => this.newHand(), 2000);
   }
   view(m) {
-    const P = this.phase, k = i => P == 'bid' ? this.order.indexOf(i) < this.bi : P != 'deal';
-    const sum = this.claim.reduce((a, b) => a + b, 0), pl = P != 'bid' && P != 'deal';
+    const P = this.phase, pre = P == 'deal' || P == 'reveal', k = i => P == 'bid' ? this.order.indexOf(i) < this.bi : !pre;
+    const sum = this.claim.reduce((a, b) => a + b, 0), pl = P != 'bid' && !pre;
     return {
-      phase: P, countdown: this.countdown || 0, mirReview: P == 'mirReview' ? (this.mirReview || 0) : 0, dealer: this.dealer, turn: this.turn, rid: this.rid, nid: this.nid, note: this.note, res: this.res,
+      phase: P, sty: this.sty | 0, rp: P == 'series' ? this.rec : null, countdown: this.countdown || 0, mirReview: P == 'mirReview' ? (this.mirReview || 0) : 0, dealer: this.dealer, turn: this.turn, rid: this.rid, nid: this.nid, note: this.note, res: this.res,
       teams: [[this.names[0], this.names[2]], [this.names[1], this.names[3]]],
       ngi: this.ngi ? 1 : 0, pts: this.pts || 1, ser: this.ser, seriesWinner: this.ser[0] >= 5 ? 0 : this.ser[1] >= 5 ? 1 : -1,
       win: this.win, trick: this.trick, last: this.last, taken: this.taken, hand: this.hands[m],
