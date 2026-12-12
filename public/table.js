@@ -88,6 +88,9 @@ const T = (() => {
     else if (g.phase == 'mir' && g.dealer == me) p = `تو میر هستی؛ ادعای باقی‌مانده برای تو: <span class="big">${g.claims[me]}</span><br><button class="go" onclick="act('mir','ok')">قبول</button><button onclick="T.askSwap()">بچرخون</button>`;
     else if (g.phase == 'mir') p = `${name(g.dealer)} (میر) تصمیم می‌گیرد: قبول یا چرخاندن…`;
     else if (g.phase == 'shuffle') p = 'کارت‌ها بُر می‌خورند…';
+    else if (g.phase == 'cut') p = `${name(g.dealer)} (میر) دسته را کات می‌کند…`;
+    else if (g.phase == 'rdy') p = `منتظر ${name(g.dealer)} (میر) برای پخش کارت‌ها…`;
+    else if (g.phase == 'reveal') p = 'کارت‌هایت را ببین… 👀';
     else if (g.phase == 'deal') p = `پخش کارت‌ها از ${name((g.dealer + 1) % 4)}…`;
     else if (g.phase == 'play' || g.phase == 'trick') p = my ? 'نوبت توست' : `نوبت ${name(g.turn)}`;
     $('#pn').innerHTML = p;
