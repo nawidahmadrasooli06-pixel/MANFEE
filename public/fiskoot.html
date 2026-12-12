@@ -180,7 +180,7 @@ function rGame(){
   let nw=0;h.forEach((c,i)=>{const t=document.createElement('div');t.innerHTML=cel(c);const e=t.firstChild;if(i)e.style.marginLeft=-ov+'px';e._c=c;if(!pvHand.includes(c)&&(ph=='trump'||ph=='deal'||ph=='play')){e.classList.add('deal');e.style.animationDelay=(nw++*(ph=='trump'?300:200))+'ms'}paint(e);bindCard(e,c);H.appendChild(e)});
   if(!st.lg)sel=null}
  pvHand=h;
- $('cd').style.display=ph=='count'?'block':'none';$('shf').style.display=ph=='shuf'?'block':'none';if(ph=='count')$('cd').innerHTML=`<small>بازی شروع می‌شود</small><span>${st.cnt}</span>`;
+ $('cd').style.display=ph=='count'?'block':'none';$('shf').style.display='none';try{const hs=st.seats[st.hk];if(window.CUT){if(ph=='cut'||ph=='shuf'||ph=='rdy')CUT.sync({ph:ph,canClick:!st.isSpec&&st.me===st.hk,who:'حاکم',name:hs?hs.n:'',bot:!!(hs&&hs.b),style:st.sty|0,wait:ph=='cut'?12000:10000,avoid:{box:'#game',t:'#s2',b:'#s0',l:'#s3',r:'#s1'},onClick:()=>sk.emit('cutgo')});else CUT.hide()}}catch(e){}if(ph=='count')$('cd').innerHTML=`<small>بازی شروع می‌شود</small><span>${st.cnt}</span>`;
  const P=$('pick'),g=$('pg');P.style.display=(ph=='hint'||ph=='pick')?'flex':'none';
  if(ph=='hint'||ph=='pick'){if(g.children.length!=52){g.innerHTML='';for(let i=0;i<52;i++){const e=document.createElement('div');e.className='c back sm';e.onclick=()=>{if(!st.isSpec&&st.ph=='pick'&&st.pk.t==st.me)sk.emit('flip',i)};g.appendChild(e)}}
   [...g.children].forEach(e=>{e.className='c back sm'});
@@ -194,7 +194,7 @@ function rGame(){
  if(ph=='play'){if(!st.isSpec&&act==me){const led=st.trick.length?S(st.trick[0].c):null;mg=led===null?'تو شروع می‌کنی':st.hand.some(c=>S(c)==led)?`باید خال ${SN[led]} ${SU[led]} بازی کنی`:`خال ${SN[led]} نداری: هر کارتی`}else mg=`نوبت ${st.seats[act].n}`}
  else if(ph=='pick')mg=(!st.isSpec&&act==me)?'نوبت توست: یک کارت پشت‌رو را بزن':`${st.seats[act].n} کارت برمی‌گرداند…`;
  else if(ph=='trump')mg=(!st.isSpec&&st.hk==me)?'تو حاکمی (کسی که رنگ را می‌گوید): رنگ را بگو':`${st.seats[st.hk].n} رنگ (حکم) را می‌گوید…`;
- else if(ph=='shuf')mg=`${st.seats[st.dl].n} کارت‌ها را بُر می‌زند…`;else if(ph=='deal')mg=`${st.seats[st.dl].n} کارت‌ها را پخش می‌کند…`;
+ else if(ph=='cut')mg=`${st.seats[st.hk].n} (حاکم) دسته را کات می‌کند…`;else if(ph=='rdy')mg=`منتظر ${st.seats[st.hk].n} (حاکم) برای پخش…`;else if(ph=='shuf')mg=`${st.seats[st.dl].n} کارت‌ها را بُر می‌زند…`;else if(ph=='deal')mg=`${st.seats[st.dl].n} کارت‌ها را پخش می‌کند…`;
  else if(ph=='tr')mg=`${st.seats[st.w].n} دور را برد ✔`;
  $('msg').textContent=mg;try{SOC.afterDraw(st)}catch(e){}
  const E=$('ex');E.textContent=st.host?'↩️ برگشت':'خروج ✕';E.onclick=st.host?()=>sk.emit('pause'):exitG;
@@ -224,5 +224,5 @@ const wq=new URLSearchParams(location.search).get('watch');if(wq){const go=()=>s
 if(u){$('cin').value=u.toUpperCase();$('inv').style.display='block'}
 if(ld('fk_room')){$('rsm').style.display='block';$('rcode').textContent=ld('fk_room')}
 </script>
-<script src="custom.js"></script>
+<script src="cutfx.js"></script><script src="replay.js"></script><script src="custom.js"></script>
 <script src="social.js"></script><script src="crack.js"></script><script src="seasons.js"></script><script src="inferno.js"></script><script src="vip.js"></script><script src="signals.js"></script></body></html>
