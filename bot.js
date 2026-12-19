@@ -15,7 +15,8 @@ let fgLink = '', fgAt = 0, fgWarned = false;
 const isAdminId = id => !!ADMIN && String(id) == ADMIN;
 // ---- قفل مالک: آیدی‌های عددی بسته‌شده (برای دائمی بودن، در Render متغیر BANNED_IDS را با ویرگول پر کن) ----
 const crypto = require('crypto');
-const banned = new Set(['8793171985'].concat(String(process.env.BANNED_IDS || '').split(/[,\s]+/).filter(Boolean))); // آیدی‌های عددیِ ثابت + هر چه در Render داخل BANNED_IDS بگذاری
+const norm = x => String(x == null ? '' : x).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); // رقم فارسی/عربی هم قبول است
+const banned = new Set(norm(process.env.BANNED_IDS).split(/[,،٫;\s]+/).filter(Boolean)); // آیدی‌ها فقط از Render (BANNED_IDS) خوانده می‌شوند؛ با ویرگول جدا کن
 const isBanned = id => id != null && banned.has(String(id)) && !isAdminId(id);
 const LOCKED = 'این ربات توسط مالک به شما بسته شده است 🔒';
 function verifyInit(raw) { // اعتبارسنجی initData تلگرام تا آیدی کاربر قابل جعل نباشد
@@ -68,6 +69,7 @@ function start(rooms) {
     [{ text: '📋 کپی نام کاربری', copy_text: { text: '@cactuc580' } }, { text: '🔗 اشتراک‌گذاری', url: SHARE }],
     [{ text: '📘 راهنما', callback_data: 'guide' }]
   ] };
+  const lockedKb = { inline_keyboard: [aboutKb.inline_keyboard[0], aboutKb.inline_keyboard[1]] }; // پروفایل مالک، کپی، اشتراک‌گذاری
   const guideKb = { inline_keyboard: [[{ text: '♥ راهنمای حکم (فیسکوت)', callback_data: 'guide_fk' }], [{ text: '♠ راهنمای منفی', callback_data: 'guide_mf' }], [{ text: '🎲 راهنمای لودو', callback_data: 'guide_ld' }]] };
   const say = async (chat, text, kbd) => {
     const r = await api('sendMessage', { chat_id: chat, text, reply_markup: kbd });
@@ -102,7 +104,7 @@ function start(rooms) {
       return;
     }
     const m = u.message; if (!m || !m.text) return;
-    if (m.from && isBanned(m.from.id)) { if (m.chat.type === 'private') await api('sendMessage', { chat_id: m.chat.id, text: LOCKED }); return; }
+    if (m.from && isBanned(m.from.id)) { if (m.chat.type === 'private') await say(m.chat.id, LOCKED, lockedKb); return; }
     let [cmd0, arg] = m.text.trim().split(/\s+/); const cmd = (cmd0 || '').split('@')[0];
     if (m.chat.type === 'private' && ['/start', '/profile', '/guide', '/about'].includes(cmd) && await gate(m.chat.id, m.from, cmd == '/start' ? arg : '')) return;
     if (cmd == '/start') {
@@ -144,12 +146,12 @@ function start(rooms) {
     } else if (cmd == '/guide') { await say(m.chat.id, '📘 راهنمای کدام بازی را می‌خواهی؟', guideKb);
     } else if (cmd == '/about') { await say(m.chat.id, ABOUT, aboutKb);
     } else if (cmd == '/ban' && isAdminId(m.from.id)) {
-      const id = String(arg || '').replace(/\D/g, '');
+      const id = norm(arg).replace(/\D/g, '');
       if (!id) await api('sendMessage', { chat_id: m.chat.id, text: 'مثال:\n/ban 123456789' });
       else if (isAdminId(id)) await api('sendMessage', { chat_id: m.chat.id, text: 'آیدی خودت را نمی‌شود بست 😄' });
       else { banned.add(id); await api('sendMessage', { chat_id: m.chat.id, text: '🔒 ' + id + ' بسته شد.\n(تا ری‌استارت بعدی سرور؛ برای دائمی شدن، آیدی را در Render داخل BANNED_IDS هم بگذار.)' }); }
     } else if (cmd == '/unban' && isAdminId(m.from.id)) {
-      const id = String(arg || '').replace(/\D/g, '');
+      const id = norm(arg).replace(/\D/g, '');
       await api('sendMessage', { chat_id: m.chat.id, text: banned.delete(id) ? '✅ ' + id + ' باز شد.' : 'این آیدی در لیست نبود.' });
     } else if (cmd == '/banned' && isAdminId(m.from.id)) {
       await api('sendMessage', { chat_id: m.chat.id, text: banned.size ? '🔒 بسته‌شده‌ها:\n' + [...banned].join('\n') : 'لیست خالی است.' });
