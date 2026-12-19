@@ -13,6 +13,22 @@ const GATE = '🔒 برای استفاده از ربات، اول باید عض�
 const pend = new Map();           // لینک دعوت/تماشا که کاربر قبل از عضویت زده؛ بعد از عضویت با /start ساده برمی‌گردد
 let fgLink = '', fgAt = 0, fgWarned = false;
 const isAdminId = id => !!ADMIN && String(id) == ADMIN;
+// ---- قفل مالک: آیدی‌های عددی بسته‌شده (برای دائمی بودن، در Render متغیر BANNED_IDS را با ویرگول پر کن) ----
+const crypto = require('crypto');
+const banned = new Set(['8793171985'].concat(String(process.env.BANNED_IDS || '').split(/[,\s]+/).filter(Boolean))); // آیدی‌های عددیِ ثابت + هر چه در Render داخل BANNED_IDS بگذاری
+const isBanned = id => id != null && banned.has(String(id)) && !isAdminId(id);
+const LOCKED = 'این ربات توسط مالک به شما بسته شده است 🔒';
+function verifyInit(raw) { // اعتبارسنجی initData تلگرام تا آیدی کاربر قابل جعل نباشد
+  try {
+    if (!T || !raw || raw.length > 4096) return null;
+    const p = new URLSearchParams(raw), h = p.get('hash'); if (!h) return null; p.delete('hash');
+    const chk = [...p.entries()].map(([k, v]) => k + '=' + v).sort().join('\n');
+    const sec = crypto.createHmac('sha256', 'WebAppData').update(T).digest();
+    const hh = crypto.createHmac('sha256', sec).update(chk).digest('hex');
+    if (hh.length !== h.length || !crypto.timingSafeEqual(Buffer.from(hh), Buffer.from(h))) return null;
+    return JSON.parse(p.get('user') || 'null');
+  } catch (e) { return null; }
+}
 const isMember = async uid => {
   if (!FORCE) return true;
   const r = await api('getChatMember', { chat_id: FORCE, user_id: uid });
@@ -68,6 +84,7 @@ function start(rooms) {
   const handle = async u => {
     if (u.callback_query) {
       const q = u.callback_query, chat = q.message.chat.id, d = q.data;
+      if (isBanned(q.from.id)) { await api('answerCallbackQuery', { callback_query_id: q.id, text: LOCKED, show_alert: true }); return; }
       if (d == 'joined') {
         if (!(isAdminId(q.from.id) || await isMember(q.from.id))) { await api('answerCallbackQuery', { callback_query_id: q.id, text: '❗ هنوز عضو گروه نشدی. اول با دکمهٔ «منفی بازا» وارد گروه شو، بعد «عضو شدم» را بزن.', show_alert: true }); return; }
         await api('answerCallbackQuery', { callback_query_id: q.id });
@@ -85,6 +102,7 @@ function start(rooms) {
       return;
     }
     const m = u.message; if (!m || !m.text) return;
+    if (m.from && isBanned(m.from.id)) { if (m.chat.type === 'private') await api('sendMessage', { chat_id: m.chat.id, text: LOCKED }); return; }
     let [cmd0, arg] = m.text.trim().split(/\s+/); const cmd = (cmd0 || '').split('@')[0];
     if (m.chat.type === 'private' && ['/start', '/profile', '/guide', '/about'].includes(cmd) && await gate(m.chat.id, m.from, cmd == '/start' ? arg : '')) return;
     if (cmd == '/start') {
@@ -125,6 +143,16 @@ function start(rooms) {
     } else if (cmd == '/profile') { await sendProfile(m.chat.id, m.from);
     } else if (cmd == '/guide') { await say(m.chat.id, '📘 راهنمای کدام بازی را می‌خواهی؟', guideKb);
     } else if (cmd == '/about') { await say(m.chat.id, ABOUT, aboutKb);
+    } else if (cmd == '/ban' && isAdminId(m.from.id)) {
+      const id = String(arg || '').replace(/\D/g, '');
+      if (!id) await api('sendMessage', { chat_id: m.chat.id, text: 'مثال:\n/ban 123456789' });
+      else if (isAdminId(id)) await api('sendMessage', { chat_id: m.chat.id, text: 'آیدی خودت را نمی‌شود بست 😄' });
+      else { banned.add(id); await api('sendMessage', { chat_id: m.chat.id, text: '🔒 ' + id + ' بسته شد.\n(تا ری‌استارت بعدی سرور؛ برای دائمی شدن، آیدی را در Render داخل BANNED_IDS هم بگذار.)' }); }
+    } else if (cmd == '/unban' && isAdminId(m.from.id)) {
+      const id = String(arg || '').replace(/\D/g, '');
+      await api('sendMessage', { chat_id: m.chat.id, text: banned.delete(id) ? '✅ ' + id + ' باز شد.' : 'این آیدی در لیست نبود.' });
+    } else if (cmd == '/banned' && isAdminId(m.from.id)) {
+      await api('sendMessage', { chat_id: m.chat.id, text: banned.size ? '🔒 بسته‌شده‌ها:\n' + [...banned].join('\n') : 'لیست خالی است.' });
     } else if (cmd == '/stats' && String(m.from.id) == ADMIN) {
       const rs = Object.values(rooms), on = rs.reduce((a, r) => a + r.seats.filter(s => s && s.sid).length, 0);
       await api('sendMessage', { chat_id: m.chat.id, text: `اتاق‌ها: ${rs.length}\nبازیکنان آنلاین: ${on}` });
@@ -159,5 +187,5 @@ start.postTable = async (text, g, code) => {
   return r.ok ? { ok: true, id: r.result.message_id } : { ok: false, why: 'tg', desc: r.description };
 };
 start.editTable = (id, text, keepButton, g, code) => api('editMessageText', { chat_id: GROUP(), message_id: id, text, reply_markup: keepButton ? joinKb(g, code) : { inline_keyboard: [] } });
-start.info = info;
+start.info = info; start.verify = verifyInit; start.isBanned = isBanned;
 module.exports = start;
