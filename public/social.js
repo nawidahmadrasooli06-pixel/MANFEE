@@ -568,3 +568,19 @@
   const p0 = profile(); if (p0.name) syncNames(p0.name);
   if (!ls.get('pf_ok') && !spectating) setTimeout(() => openProfile(true), 300);
 })();
+
+/* قفل مالک: اگر آیدی تلگرامِ این کاربر توسط مالک بسته شده باشد، به‌جای بازی فقط یک پیام می‌بیند */
+(function () {
+  const tg = window.Telegram && Telegram.WebApp, d = tg && tg.initData;
+  if (!d) return;
+  const lock = () => {
+    if (document.getElementById('ownLock')) return;
+    const o = document.createElement('div'); o.id = 'ownLock';
+    o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#05060c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:26px;text-align:center;direction:rtl;font-family:Vazirmatn,Tahoma,sans-serif';
+    o.innerHTML = '<div style="font-size:60px">🔒</div><div style="font-size:19px;font-weight:900;color:#ffd76a;line-height:1.9">این ربات توسط مالک به شما بسته شده است</div>';
+    document.body.appendChild(o); try { sk.disconnect(); } catch (e) { }
+  };
+  fetch('/api/gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d }) }).then(r => r.json()).then(j => { if (j && j.locked) lock(); }).catch(() => { });
+  const hook = () => { try { if (typeof sk !== 'undefined') { const hi = () => sk.emit('hello', d); sk.on('locked', lock); sk.on('connect', hi); if (sk.connected) hi(); } } catch (e) { } };
+  if (document.readyState === 'complete') hook(); else window.addEventListener('load', hook);
+})();
