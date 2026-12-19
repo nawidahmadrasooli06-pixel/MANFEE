@@ -573,12 +573,33 @@
 (function () {
   const tg = window.Telegram && Telegram.WebApp, d = tg && tg.initData;
   if (!d) return;
+  const OWN = 'https://t.me/cactuc580', SHARE = 'https://t.me/share/url?url=' + encodeURIComponent(OWN) + '&text=' + encodeURIComponent('آیدی سازندهٔ ربات: @cactuc580');
+  const openTg = u => { try { tg.openTelegramLink(u); } catch (e) { window.open(u, '_blank'); } };
+  const copy = (txt, done) => {
+    const fb = () => { try { const x = document.createElement('textarea'); x.value = txt; x.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); done(); } catch (e) { } };
+    try { navigator.clipboard.writeText(txt).then(done, fb); } catch (e) { fb(); }
+  };
   const lock = () => {
     if (document.getElementById('ownLock')) return;
     const o = document.createElement('div'); o.id = 'ownLock';
     o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#05060c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:26px;text-align:center;direction:rtl;font-family:Vazirmatn,Tahoma,sans-serif';
-    o.innerHTML = '<div style="font-size:60px">🔒</div><div style="font-size:19px;font-weight:900;color:#ffd76a;line-height:1.9">این ربات توسط مالک به شما بسته شده است</div>';
-    document.body.appendChild(o); try { sk.disconnect(); } catch (e) { }
+    const btn = 'font:inherit;font-size:15px;font-weight:800;color:#fff;background:#ffffff14;border:1px solid #ffffff33;border-radius:14px;padding:13px;width:100%';
+    o.innerHTML = '<div style="font-size:60px">🔒</div>' +
+      '<div style="font-size:19px;font-weight:900;color:#ffd76a;line-height:1.9">این ربات توسط مالک به شما بسته شده است</div>' +
+      '<div style="direction:ltr;unicode-bidi:isolate;font-size:15px;font-weight:800;color:#e8ecf8;margin-top:-4px;letter-spacing:.2px"><span>Cactuc</span> <span>⎊</span> <span dir="rtl" style="unicode-bidi:isolate">نـــوید</span></div>' +
+      '<button id="olId" style="font:inherit;font-size:13px;font-weight:800;color:#8fd0ff;background:none;border:1px solid #8fd0ff55;border-radius:14px;padding:7px 16px;margin-top:-6px;direction:ltr">@cactuc580</button>' +
+      '<div id="olSh" style="position:absolute;inset:0;display:none;align-items:flex-end;background:#000a"><div style="width:100%;box-sizing:border-box;background:#141a2b;border-radius:22px 22px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px">' +
+      '<button id="olP" style="' + btn + '">👤 رفتن به پروفایل مالک</button><button id="olS" style="' + btn + '">🔗 به اشتراک گذاشتن</button><button id="olC" style="' + btn + '">📋 کپی کردن</button>' +
+      '<button id="olX" style="' + btn + ';background:#ffffff08;color:#ffb3b3">✕ بستن</button></div></div>';
+    document.body.appendChild(o);
+    const g = i => o.querySelector('#' + i), sh = g('olSh');
+    g('olId').onclick = () => { sh.style.display = 'flex'; };
+    g('olX').onclick = () => { sh.style.display = 'none'; };
+    sh.onclick = e => { if (e.target === sh) sh.style.display = 'none'; };
+    g('olP').onclick = () => openTg(OWN);
+    g('olS').onclick = () => openTg(SHARE);
+    g('olC').onclick = () => copy('@cactuc580', () => { g('olC').textContent = '✅ کپی شد'; setTimeout(() => { g('olC').textContent = '📋 کپی کردن'; }, 1500); });
+    try { sk.disconnect(); } catch (e) { }
   };
   fetch('/api/gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d }) }).then(r => r.json()).then(j => { if (j && j.locked) lock(); }).catch(() => { });
   const hook = () => { try { if (typeof sk !== 'undefined') { const hi = () => sk.emit('hello', d); sk.on('locked', lock); sk.on('connect', hi); if (sk.connected) hi(); } } catch (e) { } };
