@@ -19,6 +19,11 @@ tables.register('mf', c => {
   return { s: !r.g && free > 0 ? 'open' : 'full', free: r.g ? 0 : free, host: hs ? hs.name : '' };
 });
 const expiredMessage = 'این بازی قبلاً به پایان رسیده یا لینک آن منقضی شده است. لطفاً ربات منفی را دوباره استارت کن و بازی تازه بساز.';
+// ---- قفل مالک: کاربرِ بسته‌شده (با آیدی عددیِ تأییدشده) وارد بازی نمی‌شود ----
+app.post('/api/gate', express.json({ limit: '8kb' }), (q, r) => { r.set('Cache-Control', 'no-store'); const u = tgbot.verify(q.body && q.body.d); r.json({ locked: !!(u && tgbot.isBanned(u.id)) }); });
+const hello = so => d => { const u = tgbot.verify(d); if (u && tgbot.isBanned(u.id)) { so.emit('locked'); setTimeout(() => so.disconnect(true), 80); } };
+io.on('connection', so => so.on('hello', hello(so)));
+['/fiskoot', '/ludo'].forEach(n => io.of(n).on('connection', so => so.on('hello', hello(so))));
 io.on('connection', s => {
   const R = () => rooms[s.data.code];
   const enter = (c, name, token) => {
