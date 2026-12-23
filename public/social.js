@@ -579,8 +579,14 @@
     const fb = () => { try { const x = document.createElement('textarea'); x.value = txt; x.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); done(); } catch (e) { } };
     try { navigator.clipboard.writeText(txt).then(done, fb); } catch (e) { fb(); }
   };
-  const lock = () => {
+  const lock = why => {
     if (document.getElementById('ownLock')) return;
+    if (why === 'maint') {
+      const m = document.createElement('div'); m.id = 'ownLock';
+      m.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#05060c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:26px;text-align:center;direction:rtl;font-family:Vazirmatn,Tahoma,sans-serif';
+      m.innerHTML = '<div style="font-size:58px">🛠</div><div style="font-size:18px;font-weight:900;color:#ffd76a;line-height:2">سیستم ربات در حال آپدیت است</div><div style="font-size:15px;line-height:2;color:#e1e6f2;max-width:320px">لطفاً منتظر باشید تا دقایقی دیگر فعال شود.<br>از صبر شما تشکر ❤️</div><div style="font-size:14px;color:#cfd6e6">با احترام</div><button id="mtId" style="font:inherit;font-size:14px;font-weight:800;color:#8fd0ff;background:none;border:1px solid #8fd0ff55;border-radius:14px;padding:8px 18px;direction:ltr">@cactuc580</button>';
+      document.body.appendChild(m); m.querySelector('#mtId').onclick = () => openTg(OWN); try { sk.disconnect(); } catch (e) { } return;
+    }
     const o = document.createElement('div'); o.id = 'ownLock';
     o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#05060c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:26px;text-align:center;direction:rtl;font-family:Vazirmatn,Tahoma,sans-serif';
     const btn = 'font:inherit;font-size:15px;font-weight:800;color:#fff;background:#ffffff14;border:1px solid #ffffff33;border-radius:14px;padding:13px;width:100%';
@@ -601,7 +607,7 @@
     g('olC').onclick = () => copy('@cactuc580', () => { g('olC').textContent = '✅ کپی شد'; setTimeout(() => { g('olC').textContent = '📋 کپی کردن'; }, 1500); });
     try { sk.disconnect(); } catch (e) { }
   };
-  fetch('/api/gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d }) }).then(r => r.json()).then(j => { if (j && j.locked) lock(); }).catch(() => { });
+  fetch('/api/gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d }) }).then(r => r.json()).then(j => { if (j && j.locked) lock(j.why); }).catch(() => { });
   const hook = () => { try { if (typeof sk !== 'undefined') { const hi = () => sk.emit('hello', d); sk.on('locked', lock); sk.on('connect', hi); if (sk.connected) hi(); } } catch (e) { } };
   if (document.readyState === 'complete') hook(); else window.addEventListener('load', hook);
 })();
