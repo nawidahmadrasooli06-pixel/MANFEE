@@ -15,7 +15,8 @@ let fgLink = '', fgAt = 0, fgWarned = false;
 const isAdminId = id => !!ADMIN && String(id) == ADMIN;
 // ---- قفل مالک: آیدی‌های عددی بسته‌شده (برای دائمی بودن، در Render متغیر BANNED_IDS را با ویرگول پر کن) ----
 const crypto = require('crypto'), fs = require('fs');
-const store = require('./store'); store.init(); // ذخیره‌ی دائمی روی دیسک Render (فایل store.js)
+const store = require('./store'); store.init();
+const access = require('./access'); // اشتراک پرمیوم (مرحله‌ی ۲: هسته‌ی پرداخت؛ هنوز به بازی‌ها وصل نیست) // ذخیره‌ی دائمی روی دیسک Render (فایل store.js)
 const norm = x => String(x == null ? '' : x).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); // رقم فارسی/عربی هم قبول است
 const banned = new Set(norm(process.env.BANNED_IDS).split(/[,،٫;\s]+/).filter(Boolean)); // آیدی‌ها فقط از Render (BANNED_IDS) خوانده می‌شوند؛ با ویرگول جدا کن
 const isBanned = id => id != null && !isAdminId(id) && (banned.has(String(id)) || store.isBanned(id)); // Render (BANNED_IDS) + بن‌هایی که با /ban می‌دهی و روی دیسک می‌مانند
@@ -107,7 +108,26 @@ function start(rooms) {
     if (f && f.length) { const r = await api('sendPhoto', { chat_id: chat, photo: f[f.length - 1].file_id, caption: text }); if (r.ok) return; }
     await api('sendMessage', { chat_id: chat, text });
   };
+  // ---- پرداخت با Telegram Stars ----
+  const onPre = async q => { // باید تا ۱۰ ثانیه جواب بدهیم
+    const pl = String(q.invoice_payload || '').split(':');
+    const ok = q.currency === 'XTR' && pl[0] === 'sub' && /^\d+$/.test(pl[1] || '') && pl[2] === String(q.from.id) && Number(pl[3]) === q.total_amount && !isBanned(q.from.id);
+    await api('answerPreCheckoutQuery', ok ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: 'پرداخت معتبر نیست؛ لطفاً دوباره از داخل ربات اقدام کن.' });
+  };
+  const fd = t => new Date(t).toISOString().slice(0, 10);
+  const onPaid = async m => {
+    const p = m.successful_payment, pl = String(p.invoice_payload || '').split(':');
+    if (pl[0] !== 'sub' || p.currency !== 'XTR') return;
+    const buyer = String(m.from.id), to = pl[1] || buyer;
+    store.touchUser(m.from);
+    const r = access.recordPaid({ charge: p.telegram_payment_charge_id, buyer, to, stars: p.total_amount });
+    if (r.dup || r.bad) return; // همین پرداخت قبلاً ثبت شده؛ دوباره اشتراک نمی‌دهیم
+    const i = r.info;
+    await api('sendMessage', { chat_id: m.chat.id, text: '✅ پرداخت ' + p.total_amount + ' ⭐ انجام شد.\n\nاشتراک ' + (to === buyer ? 'تو' : label(to)) + ' از ' + fd(i.start) + ' تا ' + fd(i.end) + ' فعال است (' + i.daysLeft + ' روز).\nشماره‌ی پرداخت برای پشتیبانی:\n' + p.telegram_payment_charge_id });
+    if (ADMIN && buyer !== ADMIN) api('sendMessage', { chat_id: ADMIN, text: '💰 پرداخت جدید: ' + label(buyer) + ' · ' + p.total_amount + ' ⭐' + (to !== buyer ? ' (برای ' + label(to) + ')' : '') });
+  };
   const handle = async u => {
+    if (u.pre_checkout_query) { await onPre(u.pre_checkout_query); return; }
     if (u.callback_query) {
       const q = u.callback_query, chat = q.message.chat.id, d = q.data;
       store.touchUser(q.from);
@@ -129,7 +149,8 @@ function start(rooms) {
       else if (d == 'me') await sendProfile(chat, q.from);
       return;
     }
-    const m = u.message; if (!m || !m.text) return;
+    const m = u.message; if (m && m.successful_payment) { await onPaid(m); return; }
+    if (!m || !m.text) return;
     if (m.from && m.chat.type === 'private') store.touchUser(m.from);
     if (m.from && maint && !isAdminId(m.from.id)) { if (m.chat.type === 'private') await say(m.chat.id, MAINT, maintKb); return; }
     if (m.from && isBanned(m.from.id)) { if (m.chat.type === 'private') await say(m.chat.id, LOCKED, lockedKb); return; }
@@ -197,10 +218,56 @@ function start(rooms) {
       await api('sendMessage', { chat_id: m.chat.id, text: all.length ? '🔒 بسته‌شده‌ها (' + all.length + '):\n' + all.map(id => label(id) + (banned.has(id) ? ' · Render' : '')).join('\n') : 'لیست خالی است.' });
     } else if (cmd == '/dbstatus' && isAdminId(m.from.id)) {
       const x = store.status(), mb = v => v == null ? '؟' : (v / 1048576 >= 1024 ? (v / 1073741824).toFixed(1) + ' GB' : (v / 1048576).toFixed(1) + ' MB');
-      await api('sendMessage', { chat_id: m.chat.id, text: '🗄 وضعیت دیتابیس\n\n📁 ' + (x.file || 'ندارد') + '\n' + (x.persistent ? '✅ روی دیسک دائمی Render ذخیره می‌شود' : '⚠️ دیسک دائمی در دسترس نیست؛ فعلاً روی حافظه‌ی موقت است و با دیپلوی پاک می‌شود') + '\n\n💾 حجم فایل: ' + (x.size / 1024).toFixed(1) + ' KB · فضای خالی: ' + mb(x.free) + '\n👥 کاربران ثبت‌شده: ' + x.users + '\n🔒 بن‌شده‌ها (دیسک): ' + x.bans + '\n🗂 بکاپ‌ها: ' + x.backups + (x.lastBackup ? ' · آخرین: ' + new Date(x.lastBackup).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '') + '\n📂 بارگذاری از: ' + x.loadedFrom + (x.err ? '\n❗ ' + x.err : '') });
+      await api('sendMessage', { chat_id: m.chat.id, text: '🗄 وضعیت دیتابیس\n\n📁 ' + (x.file || 'ندارد') + '\n' + (x.persistent ? '✅ روی دیسک دائمی Render ذخیره می‌شود' : '⚠️ دیسک دائمی در دسترس نیست؛ فعلاً روی حافظه‌ی موقت است و با دیپلوی پاک می‌شود') + '\n\n💾 حجم فایل: ' + (x.size / 1024).toFixed(1) + ' KB · فضای خالی: ' + mb(x.free) + '\n👥 کاربران ثبت‌شده: ' + x.users + '\n🔒 بن‌شده‌ها (دیسک): ' + x.bans + '\n⭐ اشتراک فعال: ' + access.stats().active + ' · پرداخت‌ها: ' + access.stats().payments + '\n🗂 بکاپ‌ها: ' + x.backups + (x.lastBackup ? ' · آخرین: ' + new Date(x.lastBackup).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '') + '\n📂 بارگذاری از: ' + x.loadedFrom + (x.err ? '\n❗ ' + x.err : '') });
     } else if (cmd == '/backup' && isAdminId(m.from.id)) {
       const ok = await sendBackup(m.chat.id, '(دستی)');
       if (!ok) await api('sendMessage', { chat_id: m.chat.id, text: '❗ ارسال بکاپ انجام نشد. /dbstatus را ببین.' });
+    } else if (cmd == '/paysupport') {
+      await api('sendMessage', { chat_id: m.chat.id, text: 'پشتیبانی پرداخت 💬\nاگه پرداخت کردی ولی اشتراک فعال نشد، یا بازپرداخت می‌خوای، شماره‌ی پرداخت (توی پیام تأیید) رو برای @cactuc580 بفرست تا بررسی کنیم.' });
+    } else if (cmd == '/pay' && isAdminId(m.from.id)) {
+      const pr = access.price(), r = await api('sendInvoice', { chat_id: m.chat.id, title: 'پرمیوم ' + access.days() + ' روزه', description: 'بازی با دوستان در منفی، فیسکوت و لودو برای ' + access.days() + ' روز', payload: 'sub:' + m.from.id + ':' + m.from.id + ':' + pr, currency: 'XTR', prices: [{ label: 'پرمیوم', amount: pr }] });
+      if (!r.ok) await api('sendMessage', { chat_id: m.chat.id, text: '❗ فاکتور ساخته نشد: ' + (r.description || '') });
+    } else if (cmd == '/setprice' && isAdminId(m.from.id)) {
+      const n = parseInt(norm(arg), 10);
+      if (!(n >= 1 && n <= 10000)) await api('sendMessage', { chat_id: m.chat.id, text: 'مثال: /setprice 29\n(قیمت فعلی: ' + access.price() + ' ⭐)' });
+      else { store.setSetting('price', n); await api('sendMessage', { chat_id: m.chat.id, text: '✅ قیمت شد ' + n + ' ⭐' }); }
+    } else if (cmd == '/premium' && isAdminId(m.from.id)) {
+      const a = String(arg || '').toLowerCase();
+      if (a === 'on') access.setEnabled(true); else if (a === 'off') access.setEnabled(false);
+      const st = access.stats();
+      await api('sendMessage', { chat_id: m.chat.id, text: '⭐ پرمیوم: ' + (access.enabled() ? 'روشن' : 'خاموش') + '\nقیمت: ' + access.price() + ' ⭐ · مدت: ' + access.days() + ' روز\nاشتراک فعال: ' + st.active + ' · پرداخت‌ها: ' + st.payments + ' · جمع: ' + st.stars + ' ⭐\n\n/premium on · /premium off' });
+    } else if (cmd == '/grant' && isAdminId(m.from.id)) {
+      const A = m.text.trim().split(/\s+/).slice(1), t = target(A[0]), d = parseInt(norm(A[1]), 10) || access.days();
+      if (t.err) await api('sendMessage', { chat_id: m.chat.id, text: t.err + '\n\nمثال:\n/grant 123456789 30\n/grant @username' });
+      else { const i = access.grant(t.id, d, m.from.id); await api('sendMessage', { chat_id: m.chat.id, text: '🎁 ' + label(t.id) + '\nاشتراک از ' + fd(i.start) + ' تا ' + fd(i.end) + ' (' + i.daysLeft + ' روز)' }); }
+    } else if (cmd == '/revoke' && isAdminId(m.from.id)) {
+      const t = target(arg);
+      if (t.err) await api('sendMessage', { chat_id: m.chat.id, text: t.err });
+      else await api('sendMessage', { chat_id: m.chat.id, text: access.revoke(t.id) ? '✅ اشتراک ' + label(t.id) + ' برداشته شد.' : 'این آیدی اشتراک نداشت.' });
+    } else if (cmd == '/free' && isAdminId(m.from.id)) {
+      const A = m.text.trim().split(/\s+/).slice(1), sub = (A[0] || 'list').toLowerCase();
+      if (sub === 'add' || sub === 'del') {
+        const t = target(A[1]);
+        if (t.err) await api('sendMessage', { chat_id: m.chat.id, text: t.err + '\n\nمثال:\n/free add 123456789\n/free del @username' });
+        else if (sub === 'add') { access.addExempt(t.id, m.from.id); await api('sendMessage', { chat_id: m.chat.id, text: '✅ ' + label(t.id) + ' همیشه رایگان شد.' }); }
+        else await api('sendMessage', { chat_id: m.chat.id, text: access.delExempt(t.id) ? '✅ ' + label(t.id) + ' از لیست معافین برداشته شد.' : 'در لیست معافین (دیسک) نبود. اگه داخل EXEMPT_IDS در Render است از همان‌جا پاک کن.' });
+      } else { const l = access.exemptList(); await api('sendMessage', { chat_id: m.chat.id, text: '🆓 معافین' + (l.length ? ' (' + l.length + '):\n' + l.map(label).join('\n') : ': خالی') + '\n\n(مالک همیشه معاف است)\n/free add آیدی · /free del آیدی' }); }
+    } else if (cmd == '/who' && isAdminId(m.from.id)) {
+      const t = target(arg);
+      if (t.err) await api('sendMessage', { chat_id: m.chat.id, text: t.err + '\n\nمثال: /who 123456789' });
+      else {
+        const i = access.info(t.id), u = store.userInfo(t.id), pays = access.lastPayments(t.id, 3);
+        await api('sendMessage', { chat_id: m.chat.id, text: '🔎 ' + label(t.id) + '\n' + (i.owner ? '👑 مالک (همیشه آزاد)' : i.exempt ? '🆓 معاف (همیشه رایگان)' : i.active ? '⭐ پرمیوم فعال: تا ' + fd(i.end) + ' (' + i.daysLeft + ' روز)' : (i.end ? '⌛ اشتراک تمام شده (' + fd(i.end) + ')' : 'بدون اشتراک')) + (i.start ? '\nشروع: ' + fd(i.start) + ' · دفعات: ' + i.count : '') + '\n' + (isBanned(t.id) ? '🔒 بسته است' : '🔓 بسته نیست') + (u ? '\nاولین ورود: ' + fd(u.f) + ' · آخرین: ' + fd(u.l) : '\n(این فرد ربات را هنوز باز نکرده)') + (pays.length ? '\n\nپرداخت‌ها:\n' + pays.map(([c, p]) => fd(p.ts) + ' · ' + p.stars + ' ⭐' + (p.refunded ? ' (بازپرداخت)' : '') + '\n' + c).join('\n') : '') });
+      }
+    } else if (cmd == '/refund' && isAdminId(m.from.id)) {
+      const p = access.payment(arg);
+      if (!p) await api('sendMessage', { chat_id: m.chat.id, text: 'پرداختی با این شماره پیدا نشد.\nمثال: /refund شماره‌ی_پرداخت' });
+      else if (p.refunded) await api('sendMessage', { chat_id: m.chat.id, text: 'این پرداخت قبلاً بازپرداخت شده.' });
+      else {
+        const r = await api('refundStarPayment', { user_id: Number(p.buyer), telegram_payment_charge_id: String(arg) });
+        if (r.ok) { access.recordRefund(arg); await api('sendMessage', { chat_id: m.chat.id, text: '↩️ ' + p.stars + ' ⭐ به ' + label(p.buyer) + ' برگشت و ' + p.days + ' روز اشتراک کم شد.' }); }
+        else await api('sendMessage', { chat_id: m.chat.id, text: '❗ بازپرداخت انجام نشد: ' + (r.description || '') });
+      }
     } else if (cmd == '/stats' && String(m.from.id) == ADMIN) {
       const rs = Object.values(rooms), on = rs.reduce((a, r) => a + r.seats.filter(s => s && s.sid).length, 0);
       await api('sendMessage', { chat_id: m.chat.id, text: `اتاق‌ها: ${rs.length}\nبازیکنان آنلاین: ${on}` });
@@ -222,7 +289,7 @@ function start(rooms) {
     await api('setChatMenuButton', { menu_button: { type: 'web_app', text: '🎮 بازی منفی', web_app: { url: URL_ } } });
     let off = 0;
     for (;;) {
-      const r = await api('getUpdates', { offset: off, timeout: 30, allowed_updates: ['message', 'callback_query'] });
+      const r = await api('getUpdates', { offset: off, timeout: 30, allowed_updates: ['message', 'callback_query', 'pre_checkout_query'] });
       if (!r.ok) { await new Promise(s => setTimeout(s, 4000)); continue; }
       for (const u of r.result) { off = u.update_id + 1; try { await handle(u); } catch (e) { console.log(e); } }
     }
