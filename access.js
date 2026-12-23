@@ -1,0 +1,58 @@
+/* اشتراک پرمیوم: منطق ساده و مستقل از بازی‌ها.
+   همه‌چیز در store.js (روی دیسک دائمی) نگه‌داری می‌شود. هیچ‌جای بازی‌ها هنوز به این فایل وصل نیست (مرحله‌ی ۲). */
+const store = require('./store');
+const DAY = 864e5;
+const envNum = (k, d) => { const n = parseInt(String(process.env[k] || ''), 10); return n > 0 ? n : d; };
+const envIds = () => String(process.env.EXEMPT_IDS || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).split(/[,،٫;\s]+/).filter(Boolean);
+
+const days = () => envNum('SUB_DAYS', 30);
+const price = () => { const v = store.getSetting('price'); return v > 0 ? v : envNum('STARS_PRICE', 29); };   // با /setprice عوض می‌شود (برای تست ۱ ⭐)
+const enabled = () => store.getSetting('premium') === true;                                                    // کلید کلی؛ پیش‌فرض خاموش
+const setEnabled = v => store.setSetting('premium', !!v);
+
+const adminId = () => String(process.env.ADMIN_ID || process.env.ADMIN || '').trim();
+const isOwner = id => !!adminId() && String(id) === adminId();
+const isExempt = id => id != null && (isOwner(id) || envIds().includes(String(id)) || !!store.data.exempt[String(id)]);
+function addExempt(id, by) { store.data.exempt[String(id)] = { at: Date.now(), by: String(by || '') }; return store.saveNow(); }
+function delExempt(id) { const had = !!store.data.exempt[String(id)]; delete store.data.exempt[String(id)]; store.saveNow(); return had; }
+const exemptList = () => [...new Set([...envIds(), ...Object.keys(store.data.exempt)])];
+
+function info(id, now) { // وضعیت یک نفر
+  now = now || Date.now(); const s = store.data.subs[String(id)], ex = isExempt(id);
+  const active = !!(s && s.e > now);
+  return { id: String(id), exempt: ex, owner: isOwner(id), active, access: ex || active, start: s ? s.s : 0, end: s ? s.e : 0, daysLeft: active ? Math.ceil((s.e - now) / DAY) : 0, count: s ? (s.c || 0) : 0, by: s ? s.by : '' };
+}
+// اشتراک را می‌دهد؛ اگر هنوز فعال باشد از پایانِ فعلی تمدید می‌شود (روزها روی هم جمع می‌شوند)
+function grant(id, d, by) {
+  id = String(id); d = d || days(); const now = Date.now(), s = store.data.subs[id];
+  const base = s && s.e > now ? s.e : now;
+  store.data.subs[id] = { s: s && s.e > now ? s.s : now, e: base + d * DAY, c: ((s && s.c) || 0) + 1, by: String(by || '') };
+  store.saveNow(); return info(id);
+}
+function revoke(id) { const had = !!store.data.subs[String(id)]; delete store.data.subs[String(id)]; store.saveNow(); return had; }
+function shorten(id, d) { // برای بازپرداخت: روزهایی که آن پرداخت داده بود کم می‌شود
+  const s = store.data.subs[String(id)]; if (!s) return;
+  s.e -= d * DAY; if (s.e <= Date.now()) delete store.data.subs[String(id)]; store.saveNow();
+}
+
+/* ---------- پرداخت‌ها ---------- */
+const payment = chargeId => store.data.pay[String(chargeId)] || null;
+// یک پرداخت موفق را فقط یک‌بار ثبت می‌کند (با شناسه‌ی پرداخت تلگرام)؛ اگر دوباره آمد، کاری نمی‌کند
+function recordPaid(p) { // p: {charge, buyer, to, stars, payload}
+  if (!p.charge) return { dup: false, bad: true };
+  if (payment(p.charge)) return { dup: true, info: info(p.to) };
+  const d = days(), before = info(p.to);
+  const after = grant(p.to, d, p.buyer);
+  store.data.pay[String(p.charge)] = { to: String(p.to), buyer: String(p.buyer), stars: p.stars, days: d, ts: Date.now() };
+  store.saveNow(); store.logPayment({ type: 'paid', charge: p.charge, buyer: p.buyer, to: p.to, stars: p.stars, days: d, end: after.end });
+  return { dup: false, info: after, before };
+}
+function recordRefund(charge) {
+  const p = payment(charge); if (!p || p.refunded) return null;
+  p.refunded = Date.now(); shorten(p.to, p.days); store.saveNow(); store.logPayment({ type: 'refund', charge, to: p.to, stars: p.stars });
+  return p;
+}
+const lastPayments = (id, n) => Object.entries(store.data.pay).filter(([, p]) => p.to === String(id) || p.buyer === String(id)).sort((a, b) => b[1].ts - a[1].ts).slice(0, n || 3);
+const stats = () => { const now = Date.now(); return { active: Object.values(store.data.subs).filter(s => s.e > now).length, payments: Object.keys(store.data.pay).length, stars: Object.values(store.data.pay).filter(p => !p.refunded).reduce((a, p) => a + (p.stars || 0), 0) }; };
+
+module.exports = { days, price, enabled, setEnabled, isOwner, isExempt, addExempt, delExempt, exemptList, info, grant, revoke, recordPaid, recordRefund, payment, lastPayments, stats, DAY };
