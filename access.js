@@ -53,6 +53,6 @@ function recordRefund(charge) {
   return p;
 }
 const lastPayments = (id, n) => Object.entries(store.data.pay).filter(([, p]) => p.to === String(id) || p.buyer === String(id)).sort((a, b) => b[1].ts - a[1].ts).slice(0, n || 3);
-const stats = () => { const now = Date.now(); return { active: Object.values(store.data.subs).filter(s => s.e > now).length, payments: Object.keys(store.data.pay).length, stars: Object.values(store.data.pay).filter(p => !p.refunded).reduce((a, p) => a + (p.stars || 0), 0) }; };
+const stats = () => { const now = Date.now(), all = Object.values(store.data.pay); return { active: Object.values(store.data.subs).filter(s => s.e > now).length, payments: all.filter(p => !p.refunded).length, refunds: all.filter(p => p.refunded).length, stars: all.filter(p => !p.refunded).reduce((x, p) => x + (p.stars || 0), 0) }; };
 
 module.exports = { days, price, enabled, setEnabled, isOwner, isExempt, addExempt, delExempt, exemptList, info, grant, revoke, recordPaid, recordRefund, payment, lastPayments, stats, DAY };
