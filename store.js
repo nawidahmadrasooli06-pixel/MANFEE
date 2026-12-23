@@ -5,7 +5,7 @@
    - بکاپ روزانه روی همان دیسک (۷ تای آخر) + پرداخت‌ها در فایل جدا (payments.log) که فقط به انتهایش اضافه می‌شود */
 const fs = require('fs'), path = require('path');
 const NAME = 'manfee-data.json';
-const data = { v: 1, users: {}, bans: {}, exempt: {}, subs: {}, settings: {}, gifts: [] };
+const data = { v: 1, users: {}, bans: {}, exempt: {}, subs: {}, pay: {}, settings: {}, gifts: [] };
 let dir = '', file = '', persistent = false, ready = false, timer = null, lastErr = '', loadedFrom = 'new', lastBackupTs = 0;
 
 function pickDir() {
