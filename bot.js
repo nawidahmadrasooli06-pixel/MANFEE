@@ -126,6 +126,11 @@ function start(rooms) {
     await say(m.chat.id, '✅ پرداخت انجام شد ❤️\n\n⭐ ' + (to === buyer ? 'پرمیومت فعال شد' : 'پرمیوم ' + label(to) + ' فعال شد') + '\nشروع: ' + fd(i.start) + '\nپایان: ' + fd(i.end) + '\n' + dBar(i.daysLeft, access.days()) + '  ' + i.daysLeft + ' روز\n\n🎮 با دوستات توی منفی، فیسکوت و لودو نامحدود بازی کن.\nشماره‌ی پرداخت (برای پشتیبانی):\n' + p.telegram_payment_charge_id, { inline_keyboard: [[{ text: '🎮 شروع بازی‌ها', web_app: { url: URL_ } }]] });
     const pd = pendPay.get(buyer); pendPay.delete(buyer);
     if (pd && to === buyer && Date.now() - pd.t < 86400000) await handle({ message: { from: m.from, chat: m.chat, text: '/start ' + pd.a } }); // ادامه‌ی لینک دعوتی که قبل از خرید زده بود
+    if (to !== buyer) { // هدیه: ثبت + پیام برای گیرنده با دکمه‌ی تشکر
+      access.addGift(buyer, to, p.telegram_payment_charge_id);
+      try { await api('sendMessage', { chat_id: to, text: '🎁 هدیه‌ی ویژه برای تو ❤️\n\n' + label(buyer) + ' برایت پرمیوم ربات منفی را فعال کرد.\n\nشروع: ' + fd(i.start) + '\nپایان: ' + fd(i.end) + '\n' + dBar(i.daysLeft, access.days()) + '  ' + i.daysLeft + ' روز\n\n🎮 با دوستانت توی منفی، فیسکوت و لودو نامحدود بازی کن.', reply_markup: { inline_keyboard: [[{ text: '❤️ تشکر', callback_data: 'thx:' + buyer }], [{ text: '🎮 شروع بازی‌ها', web_app: { url: URL_ } }]] } }); } catch (e) { }
+    }
+    if (buyer !== ADMIN) await announce(to === buyer ? '❤️ ' + nameOf(m.from) + ' نسخه‌ی پرمیوم ربات منفی را فعال کرد' : '❤️ ' + nameOf(m.from) + ' برای ' + (((store.userInfo(to) || {}).n || '').split(' ')[0] || 'یکی از دوستانش') + ' نسخه‌ی پرمیوم ربات منفی را فعال کرد 🎁');
     if (ADMIN && buyer !== ADMIN) api('sendMessage', { chat_id: ADMIN, text: '💰 پرداخت جدید: ' + label(buyer) + ' · ' + p.total_amount + ' ⭐' + (to !== buyer ? ' (برای ' + label(to) + ')' : '') });
   };
   // ---- منوی جدید و پنل پرمیوم (مرحله‌ی ۳): تا وقتی /premium on نزنی فقط مالک می‌بیند؛ بقیه همان منوی قبلی را می‌بینند ----
@@ -141,7 +146,7 @@ function start(rooms) {
     await say(chat, text, { inline_keyboard: [
       [i.access ? { text: '🎮 شروع بازی‌ها', web_app: { url: URL_ } } : { text: '🎮 شروع بازی‌ها', callback_data: 'pm:need' }],
       [{ text: '🤖 بازی با ربات‌ها', web_app: { url: URL_ + '/?p=1' } }, { text: '⭐ پرمیوم', callback_data: 'pm:home' }],
-      [{ text: '👤 پروفایل من', callback_data: 'me' }, { text: 'ℹ️ درباره ربات', callback_data: 'about' }]] });
+      [{ text: '👤 پروفایل من', callback_data: 'me' }, { text: 'ℹ️ درباره ربات', callback_data: 'about' }]].concat(isAdminId(from.id) ? [[{ text: '👑 پنل مالک', callback_data: 'op:home' }]] : []) });
   };
   const sendNeed = async (chat, from, inv) => {
     const i = access.info(from.id), pr = access.price();
@@ -159,7 +164,7 @@ function start(rooms) {
   const sendPanel = async (chat, from) => {
     const pr = access.price(), d = access.days();
     await say(chat, '⭐ پرمیوم\n\nبا پرمیوم می‌تونی با دوستات توی منفی، فیسکوت و لودو بازی کنی.\n\n🤖 بازی با ربات‌ها: همیشه رایگان\n👁 تماشای بازی دوستان: رایگان\n⭐ بازی با دوستان: ' + pr + ' ⭐ برای ' + d + ' روز (بدون تمدید خودکار؛ خودت هر وقت خواستی تمدید می‌کنی)\n\n' + subText(from),
-      { inline_keyboard: [[{ text: '📋 اشتراک من', callback_data: 'pm:me' }], [buyBtn(from)], [{ text: '🤖 بازی با ربات‌ها', web_app: { url: URL_ + '/?p=1' } }], [{ text: '↩️ بازگشت', callback_data: 'pm:back' }]] });
+      { inline_keyboard: [[{ text: '📋 اشتراک من', callback_data: 'pm:me' }], [buyBtn(from)], [{ text: '🎁 هدیه به دوست', callback_data: 'pm:gift' }, { text: '🎁 هدیه‌های من', callback_data: 'pm:gifts' }], [{ text: '🤖 بازی با ربات‌ها', web_app: { url: URL_ + '/?p=1' } }], [{ text: '↩️ بازگشت', callback_data: 'pm:back' }]] });
   };
   const sendBuy = async (chat, from) => {
     const pr = access.price(), r = await api('sendInvoice', { chat_id: chat, title: 'پرمیوم ' + access.days() + ' روزه', description: 'بازی با دوستان در منفی، فیسکوت و لودو برای ' + access.days() + ' روز (بدون تمدید خودکار)', payload: 'sub:' + from.id + ':' + from.id + ':' + pr, currency: 'XTR', prices: [{ label: 'پرمیوم', amount: pr }] });
@@ -171,6 +176,126 @@ function start(rooms) {
     else if (d === 'pm:me') await say(chat, subText(from), { inline_keyboard: [[buyBtn(from)], [{ text: '↩️ بازگشت', callback_data: 'pm:home' }]] });
     else if (d === 'pm:buy') await sendBuy(chat, from);
     else if (d === 'pm:back') await sendHome(chat, from);
+    else if (d === 'pm:gift') await giftAsk(chat, from);
+    else if (d === 'pm:gifts') await say(chat, giftsText(from), { inline_keyboard: [[{ text: '↩️ بازگشت', callback_data: 'pm:home' }]] });
+    else if (d.startsWith('pm:gpay:') && /^\d+$/.test(d.slice(8))) await giftPay(chat, from, d.slice(8));
+  };
+  // ================= مرحله‌ی ۴ تا ۸: هدیه، تشکر، اعلان گروه، یادآوری، پنل مالک =================
+  const pendGift = new Map(), pendFind = new Map(), thanked = new Set();
+  const gc = (m, ms) => { if (m.size > 300) for (const [k, v] of m) if (Date.now() - v > ms) m.delete(k); };
+  const announce = async text => { try { if (FORCE && access.announceOn() && access.enabled()) await api('sendMessage', { chat_id: FORCE, text }); } catch (e) { } };
+  const hideKb = { remove_keyboard: true };
+  const giftAsk = async (chat, from) => {
+    pendGift.set(String(from.id), Date.now()); gc(pendGift, 600000);
+    await api('sendMessage', { chat_id: chat, text: '🎁 هدیه به دوست\n\nدوستت را با دکمه‌ی پایین انتخاب کن، یا آیدی عددی/یوزرنیمش را بفرست.\n(دوستت باید قبلاً ربات را استارت کرده باشد.)', reply_markup: { keyboard: [[{ text: '👤 انتخاب دوست', request_users: { request_id: 1, user_is_bot: false, max_quantity: 1 } }], [{ text: '❌ انصراف' }]], resize_keyboard: true, one_time_keyboard: true } });
+  };
+  const giftTarget = async (chat, from, q) => {
+    q = norm(q).trim(); let id = /^\d{5,}$/.test(q) ? q : null;
+    if (!id) { const r = store.findUser(q); if (r.length === 1 && r[0][1]) id = r[0][0]; }
+    if (!id) return void await api('sendMessage', { chat_id: chat, text: 'این فرد را پیدا نکردم 🤔\nدوستت باید ربات را استارت کرده باشد. با دکمه‌ی «👤 انتخاب دوست» یا آیدی عددی‌اش دوباره امتحان کن.', reply_markup: hideKb });
+    pendGift.delete(String(from.id));
+    if (id === String(from.id)) return void await api('sendMessage', { chat_id: chat, text: 'این خودتی 😄 برای خودت از «⭐ پرمیوم» بخر.', reply_markup: hideKb });
+    if (isBanned(id)) return void await api('sendMessage', { chat_id: chat, text: 'این حساب فعلاً قابل هدیه گرفتن نیست.', reply_markup: hideKb });
+    let known = store.userInfo(id);
+    if (!known) { const c = await api('getChat', { chat_id: id }); if (c.ok && c.result) known = store.touchUser({ id, first_name: c.result.first_name, last_name: c.result.last_name, username: c.result.username }); }
+    if (!known) return void await api('sendMessage', { chat_id: chat, text: 'دوستت هنوز ربات را استارت نکرده 🙈\nازش بخواه یک‌بار ربات را باز کند (https://t.me/' + (info.username || '') + ') و بعد دوباره امتحان کن.', reply_markup: hideKb });
+    await api('sendMessage', { chat_id: chat, text: '👌', reply_markup: hideKb });
+    const pr = access.price();
+    await say(chat, '🎁 هدیه‌ی پرمیوم\n\nبرای: ' + label(id) + '\nمدت: ' + access.days() + ' روز\nقیمت: ' + pr + ' ⭐\n\nبعد از پرداخت، به خودش پیام می‌دهیم که تو برایش فعال کرده‌ای ❤️', { inline_keyboard: [[{ text: '⭐ پرداخت ' + pr + ' ⭐ برای دوستم', callback_data: 'pm:gpay:' + id }], [{ text: '❌ انصراف', callback_data: 'pm:home' }]] });
+  };
+  const giftPay = async (chat, from, id) => {
+    const pr = access.price(), r = await api('sendInvoice', { chat_id: chat, title: '🎁 هدیه‌ی پرمیوم ' + access.days() + ' روزه', description: 'برای ' + ((store.userInfo(id) || {}).n || 'دوستت') + ' · بازی با دوستان در منفی، فیسکوت و لودو', payload: 'sub:' + id + ':' + from.id + ':' + pr, currency: 'XTR', prices: [{ label: 'هدیه‌ی پرمیوم', amount: pr }] });
+    if (!r.ok) await api('sendMessage', { chat_id: chat, text: '❗ الان نمی‌شود فاکتور ساخت؛ کمی بعد دوباره امتحان کن.' });
+  };
+  const giftsText = from => {
+    const g = access.giftsOf(from.id), f = (x, w) => fd(x.ts) + ' · ' + label(w);
+    return '🎁 هدیه‌های من\n\n' + (g.given.length ? 'دادی:\n' + g.given.map(x => f(x, x.t)).join('\n') : 'هنوز هدیه‌ای ندادی.') + '\n\n' + (g.got.length ? 'گرفتی:\n' + g.got.map(x => f(x, x.f)).join('\n') : 'هنوز هدیه‌ای نگرفتی.');
+  };
+  const thxCallback = async q => {
+    const b = String(q.data || '').slice(4); if (!/^\d+$/.test(b)) return;
+    const k = b + ':' + q.from.id; if (thanked.has(k)) return; thanked.add(k); if (thanked.size > 2000) thanked.clear();
+    await api('sendMessage', { chat_id: b, text: '❤️ ' + label(q.from.id) + ' از هدیه‌ی پرمیومی که دادی تشکر کرد.' });
+    await api('sendMessage', { chat_id: q.message.chat.id, text: 'تشکرت رسید ❤️' });
+  };
+  // ---- یادآوری اشتراک: ۲ روز قبل از پایان + روز پایان (فقط وقتی پرمیوم سراسری روشن است) ----
+  const remind = async () => {
+    try {
+      if (!access.enabled()) return; const pr = access.price();
+      for (const r of access.dueReminders()) {
+        access.markReminded(r.id, r.kind); // اول علامت می‌زنیم تا هیچ‌وقت تکراری نشود
+        try {
+          if (r.kind === '2d') await say(r.id, '⏳ پرمیومت ۲ روز دیگر (' + fd(r.end) + ') تموم می‌شه.\n\nبرای اینکه بازی با دوستانت قطع نشه، همین حالا تمدیدش کن ❤️\n(تمدید به انتهای اشتراک فعلی‌ات اضافه می‌شود و چیزی از دست نمی‌دهی.)', { inline_keyboard: [[{ text: '⭐ تمدید (' + pr + ' ⭐)', callback_data: 'pm:buy' }]] });
+          else await say(r.id, '⌛ پرمیومت تموم شد (' + fd(r.end) + ').\n\nهر وقت خواستی با ' + pr + ' ⭐ دوباره فعالش کن ❤️\n🤖 بازی با ربات‌ها و 👁 تماشا همچنان رایگان است.', { inline_keyboard: [[{ text: '⭐ خرید پرمیوم (' + pr + ' ⭐)', callback_data: 'pm:buy' }]] });
+        } catch (e) { }
+      }
+    } catch (e) { }
+  };
+  setTimeout(remind, 90000); setInterval(remind, 3600e3);
+  // ---- پنل مالک 👑 ----
+  const onoff = v => v ? '🟢 روشن' : '⚪ خاموش';
+  const opKb = rows => ({ inline_keyboard: rows.concat([[{ text: '↩️ پنل مالک', callback_data: 'op:home' }]]) });
+  const opHome = async chat => {
+    const st = access.stats();
+    await say(chat, '👑 پنل مالک\n\n⭐ پرمیوم: ' + onoff(access.enabled()) + (access.testmode() ? ' · 🧪 حالت تست' : '') + '\n🔒 حالت آپدیت: ' + onoff(maint) + '\n✅ اشتراک فعال: ' + st.active + ' · پرداخت‌ها: ' + st.payments + ' · جمع: ' + st.stars + ' ⭐',
+      { inline_keyboard: [[{ text: '👥 مشترک‌ها', callback_data: 'op:subs:0' }, { text: '🔎 جستجو', callback_data: 'op:find' }], [{ text: '⭐ استارز', callback_data: 'op:stars' }, { text: '🚫 بن‌ها', callback_data: 'op:bans' }], [{ text: '🆓 معافین', callback_data: 'op:free' }, { text: '🗄 دیتابیس', callback_data: 'op:db' }], [{ text: '⚙️ تنظیمات', callback_data: 'op:set' }]] });
+  };
+  const opSubs = async (chat, pg) => {
+    const now = Date.now(), act = access.allSubs().filter(x => x.e > now), exp = Object.keys(store.data.subs).length - act.length, per = 8, n = Math.max(1, Math.ceil(act.length / per));
+    pg = Math.max(0, Math.min(pg, n - 1)); const part = act.slice(pg * per, pg * per + per);
+    const lines = part.map((x, k) => (pg * per + k + 1) + '. ' + label(x.id) + '\n   ' + fd(x.s) + ' ← ' + fd(x.e) + ' · ' + Math.ceil((x.e - now) / access.DAY) + ' روز' + (x.by && x.by !== x.id ? ' · 🎁 ' + label(x.by) : ''));
+    const nav = []; if (pg > 0) nav.push({ text: '◀️ قبلی', callback_data: 'op:subs:' + (pg - 1) }); nav.push({ text: (pg + 1) + '/' + n, callback_data: 'op:subs:' + pg }); if (pg < n - 1) nav.push({ text: 'بعدی ▶️', callback_data: 'op:subs:' + (pg + 1) });
+    await say(chat, '👥 مشترک‌ها\n\n' + (lines.length ? lines.join('\n\n') : 'هنوز اشتراک فعالی نیست.') + '\n\n━━━━━━━━━━\n✅ فعال: ' + act.length + ' نفر · ⌛ منقضی‌شده: ' + exp, opKb([nav]));
+  };
+  const opStars = async chat => {
+    const st = access.stats(), bal = await api('getMyStarBalance').catch(() => ({})), last = Object.entries(store.data.pay).sort((a, b) => b[1].ts - a[1].ts).slice(0, 10);
+    await say(chat, '⭐ استارز\n\nجمع پرداخت‌های ثبت‌شده: ' + st.stars + ' ⭐ (' + st.payments + ' پرداخت' + (st.refunds ? '، ' + st.refunds + ' بازپرداخت' : '') + ')' + (bal && bal.ok && bal.result ? '\nموجودی ربات در تلگرام: ' + bal.result.amount + ' ⭐' : '') + '\n\nآخرین پرداخت‌ها:\n' + (last.length ? last.map(([c, p]) => fd(p.ts) + ' · ' + p.stars + ' ⭐ · ' + label(p.buyer) + (p.to !== p.buyer ? ' ← هدیه برای ' + label(p.to) : '') + (p.refunded ? ' (بازپرداخت)' : '')).join('\n') : 'هنوز پرداختی نیست.'), opKb([]));
+  };
+  const opBans = async chat => {
+    const all = [...new Set([...banned, ...Object.keys(store.data.bans)])];
+    await say(chat, '🚫 بسته‌شده‌ها (' + all.length + ')\n\n' + (all.length ? all.map(id => label(id) + (banned.has(id) ? ' · Render' : '')).join('\n') : 'خالی است.') + '\n\nبستن: /ban آیدی یا @یوزرنیم', opKb(all.filter(id => !banned.has(id)).slice(0, 8).map(id => [{ text: '🔓 باز کردن ' + ((store.userInfo(id) || {}).n || id), callback_data: 'op:u:' + id }])));
+  };
+  const opFree = async chat => { const l = access.exemptList(); await say(chat, '🆓 معافین (' + l.length + ')\n\n' + (l.length ? l.map(label).join('\n') : 'خالی است.') + '\n\n(مالک همیشه معاف است)\nافزودن: /free add آیدی', opKb([])); };
+  const opSet = async chat => {
+    await say(chat, '⚙️ تنظیمات\n\nقیمت: ' + access.price() + ' ⭐ · مدت: ' + access.days() + ' روز  (تغییر قیمت: /setprice عدد)\n\nروی هر مورد بزن تا روشن/خاموش شود:',
+      opKb([[{ text: '⭐ پرمیوم برای همه: ' + onoff(access.enabled()), callback_data: 'op:t:premium' }], [{ text: '🧪 حالت تست (فقط خودت): ' + onoff(access.testmode()), callback_data: 'op:t:test' }], [{ text: '🔐 عضویت اجباری داخل برنامه: ' + onoff(access.forceJoin()), callback_data: 'op:t:fj' }], [{ text: '📣 اعلان خرید در گروه: ' + onoff(access.announceOn()), callback_data: 'op:t:ann' }], [{ text: '🛠 حالت آپدیت (بستن ربات): ' + onoff(maint), callback_data: 'op:t:maint' }]]));
+  };
+  const whoCard = async id => {
+    const i = access.info(id), u = store.userInfo(id), pays = access.lastPayments(id, 3), bn = isBanned(id);
+    let mem = true; try { mem = FORCE ? await isMember(id) : true; } catch (e) { }
+    const why = [];
+    if (bn) why.push('بسته است (بن)');
+    if (maint && !isAdminId(id)) why.push('ربات در حالت آپدیت بسته است');
+    if (access.forceJoin() && !mem) why.push('عضو گروه نیست');
+    if (access.enabled() && !i.access) why.push(i.end ? 'اشتراکش تموم شده' : 'اشتراک ندارد');
+    const text = '🔎 ' + label(id) + '\n\n' + (i.owner ? '👑 مالک (همیشه آزاد)' : i.exempt ? '🆓 معاف (همیشه رایگان)' : i.active ? '⭐ پرمیوم فعال: تا ' + fd(i.end) + ' (' + i.daysLeft + ' روز)' : (i.end ? '⌛ اشتراک تمام شده (' + fd(i.end) + ')' : 'بدون اشتراک')) + (i.start ? '\nشروع: ' + fd(i.start) + ' · دفعات: ' + i.count : '') +
+      '\n\n🩺 عیب‌یابی:\n• ربات را باز کرده: ' + (u ? '✅ (' + fd(u.f) + ')' : '❌ هنوز نه') + '\n• عضو گروه: ' + (mem ? '✅' : '❌') + '\n• بن: ' + (bn ? '🔒 بله' : '✅ نه') + '\n• پرمیوم سراسری: ' + onoff(access.enabled()) +
+      '\n\n' + (why.length ? '❌ الان نمی‌تواند با دوستان بازی کند چون: ' + why.join('، ') : '✅ هیچ مانعی نیست؛ می‌تواند بازی کند. اگر باز هم مشکل دارد، از او بخواه برنامه را کامل ببندد و دوباره باز کند.') +
+      (pays.length ? '\n\nپرداخت‌ها:\n' + pays.map(([c, p]) => fd(p.ts) + ' · ' + p.stars + ' ⭐' + (p.refunded ? ' (بازپرداخت)' : '') + '\n' + c).join('\n') : '');
+    const kb = { inline_keyboard: [[{ text: '🎁 +' + access.days() + ' روز', callback_data: 'op:g:' + id }, { text: '⛔ برداشتن اشتراک', callback_data: 'op:r:' + id }], [bn ? { text: '🔓 رفع بن', callback_data: 'op:u:' + id } : { text: '🔒 بن', callback_data: 'op:b:' + id }, i.exempt && !i.owner ? { text: '🚫 حذف معافیت', callback_data: 'op:fd:' + id } : { text: '🆓 معاف کن', callback_data: 'op:fa:' + id }], [{ text: '↩️ پنل مالک', callback_data: 'op:home' }]] };
+    return { text, kb };
+  };
+  const sendWho = async (chat, id) => { const c = await whoCard(id); await say(chat, c.text, c.kb); };
+  const opCallback = async (chat, from, d, q) => {
+    const p = d.split(':'), a = p[1], x = p[2];
+    if (a === 'home') return opHome(chat);
+    if (a === 'subs') return opSubs(chat, parseInt(x, 10) || 0);
+    if (a === 'stars') return opStars(chat);
+    if (a === 'bans') return opBans(chat);
+    if (a === 'free') return opFree(chat);
+    if (a === 'set') return opSet(chat);
+    if (a === 'db') return handle({ message: { from, chat: q.message.chat, text: '/dbstatus' } });
+    if (a === 'find') { pendFind.set(String(from.id), Date.now()); return void await api('sendMessage', { chat_id: chat, text: '🔎 آیدی عددی، @یوزرنیم یا اسم فرد را بفرست:' }); }
+    if (a === 't') {
+      if (x === 'premium') access.setEnabled(!access.enabled()); else if (x === 'test') access.setTestmode(!access.testmode()); else if (x === 'fj') access.setForceJoin(!access.forceJoin()); else if (x === 'ann') access.setAnnounce(!access.announceOn());
+      else if (x === 'maint') { maint = !maint; store.setSetting('maint', maint); }
+      return opSet(chat);
+    }
+    if (!/^\d+$/.test(x || '')) return;
+    if (a === 'g') access.grant(x, access.days(), from.id); else if (a === 'r') access.revoke(x);
+    else if (a === 'b') { if (!isAdminId(x)) store.ban(x, from.id); } else if (a === 'u') store.unban(x);
+    else if (a === 'fa') access.addExempt(x, from.id); else if (a === 'fd') access.delExempt(x);
+    else return;
+    await sendWho(chat, x);
   };
   const handle = async u => {
     if (u.pre_checkout_query) { await onPre(u.pre_checkout_query); return; }
@@ -187,6 +312,8 @@ function start(rooms) {
       }
       await api('answerCallbackQuery', { callback_query_id: q.id });
       if (q.message.chat.type === 'private' && await gate(chat, q.from, '')) return;
+      if (d.startsWith('op:')) { if (isAdminId(q.from.id)) await opCallback(chat, q.from, d, q); return; }
+      if (d.startsWith('thx:')) { await thxCallback(q); return; }
       if (d.startsWith('pm:')) { if (premiumUI(q.from)) await pmCallback(chat, q.from, d); return; }
       if (d == 'about') await say(chat, ABOUT, aboutKb);
       else if (d == 'guide') await say(chat, '📘 راهنمای کدام بازی را می‌خواهی؟', guideKb);
@@ -197,10 +324,16 @@ function start(rooms) {
       return;
     }
     const m = u.message; if (m && m.successful_payment) { await onPaid(m); return; }
+    if (m && m.users_shared) { const us = m.users_shared, uid = (us.users && us.users[0] && us.users[0].user_id) || (us.user_ids && us.user_ids[0]); if (uid && pendGift.has(String(m.from.id))) await giftTarget(m.chat.id, m.from, String(uid)); return; }
     if (!m || !m.text) return;
     if (m.from && m.chat.type === 'private') store.touchUser(m.from);
     if (m.from && maint && !isAdminId(m.from.id)) { if (m.chat.type === 'private') await say(m.chat.id, MAINT, maintKb); return; }
     if (m.from && isBanned(m.from.id)) { if (m.chat.type === 'private') await say(m.chat.id, LOCKED, lockedKb); return; }
+    { const tx = m.text.trim(), uid = String(m.from.id);
+      if (m.chat.type === 'private' && !tx.startsWith('/')) {
+        if (pendGift.has(uid)) { if (tx === '❌ انصراف') { pendGift.delete(uid); await api('sendMessage', { chat_id: m.chat.id, text: 'انصراف شد.', reply_markup: hideKb }); } else await giftTarget(m.chat.id, m.from, tx); return; }
+        if (isAdminId(m.from.id) && pendFind.has(uid)) { pendFind.delete(uid); const t = target(tx); if (t.err) await api('sendMessage', { chat_id: m.chat.id, text: t.err }); else await sendWho(m.chat.id, t.id); return; }
+      } }
     let [cmd0, arg] = m.text.trim().split(/\s+/); const cmd = (cmd0 || '').split('@')[0];
     if (m.chat.type === 'private' && ['/start', '/profile', '/guide', '/about'].includes(cmd) && await gate(m.chat.id, m.from, cmd == '/start' ? arg : '')) return;
     if (cmd == '/start') {
@@ -306,11 +439,14 @@ function start(rooms) {
       } else { const l = access.exemptList(); await api('sendMessage', { chat_id: m.chat.id, text: '🆓 معافین' + (l.length ? ' (' + l.length + '):\n' + l.map(label).join('\n') : ': خالی') + '\n\n(مالک همیشه معاف است)\n/free add آیدی · /free del آیدی' }); }
     } else if (cmd == '/who' && isAdminId(m.from.id)) {
       const t = target(arg);
-      if (t.err) await api('sendMessage', { chat_id: m.chat.id, text: t.err + '\n\nمثال: /who 123456789' });
-      else {
-        const i = access.info(t.id), u = store.userInfo(t.id), pays = access.lastPayments(t.id, 3);
-        await api('sendMessage', { chat_id: m.chat.id, text: '🔎 ' + label(t.id) + '\n' + (i.owner ? '👑 مالک (همیشه آزاد)' : i.exempt ? '🆓 معاف (همیشه رایگان)' : i.active ? '⭐ پرمیوم فعال: تا ' + fd(i.end) + ' (' + i.daysLeft + ' روز)' : (i.end ? '⌛ اشتراک تمام شده (' + fd(i.end) + ')' : 'بدون اشتراک')) + (i.start ? '\nشروع: ' + fd(i.start) + ' · دفعات: ' + i.count : '') + '\n' + (isBanned(t.id) ? '🔒 بسته است' : '🔓 بسته نیست') + (u ? '\nاولین ورود: ' + fd(u.f) + ' · آخرین: ' + fd(u.l) : '\n(این فرد ربات را هنوز باز نکرده)') + (pays.length ? '\n\nپرداخت‌ها:\n' + pays.map(([c, p]) => fd(p.ts) + ' · ' + p.stars + ' ⭐' + (p.refunded ? ' (بازپرداخت)' : '') + '\n' + c).join('\n') : '') });
-      }
+      if (t.err) await api('sendMessage', { chat_id: m.chat.id, text: t.err + '\n\nمثال: /who 123456789' }); else await sendWho(m.chat.id, t.id);
+    } else if (cmd == '/panel' && isAdminId(m.from.id)) {
+      await opHome(m.chat.id);
+    } else if ((cmd == '/testmode' || cmd == '/forcejoin' || cmd == '/announce') && isAdminId(m.from.id)) {
+      const a = String(arg || '').toLowerCase(), on = a === 'on', off = a === 'off';
+      if (cmd == '/testmode') { if (on || off) access.setTestmode(on); await api('sendMessage', { chat_id: m.chat.id, text: '🧪 حالت تست: ' + onoff(access.testmode()) + '\nوقتی روشن است، فقط خودت مثل یک کاربر عادی دیده می‌شوی تا قفل پرمیوم را امتحان کنی؛ بقیه هیچ تغییری نمی‌بینند.\n/testmode on · /testmode off' }); }
+      else if (cmd == '/forcejoin') { if (on || off) access.setForceJoin(on); await api('sendMessage', { chat_id: m.chat.id, text: '🔐 عضویت اجباری داخل برنامه: ' + onoff(access.forceJoin()) + '\n/forcejoin on · /forcejoin off' }); }
+      else { if (on || off) access.setAnnounce(on); await api('sendMessage', { chat_id: m.chat.id, text: '📣 اعلان خرید در گروه: ' + onoff(access.announceOn()) + '\n/announce on · /announce off' }); }
     } else if (cmd == '/refund' && isAdminId(m.from.id)) {
       const p = access.payment(arg);
       if (!p) await api('sendMessage', { chat_id: m.chat.id, text: 'پرداختی با این شماره پیدا نشد.\nمثال: /refund شماره‌ی_پرداخت' });
@@ -362,5 +498,10 @@ start.postTable = async (text, g, code) => {
   return r.ok ? { ok: true, id: r.result.message_id } : { ok: false, why: 'tg', desc: r.description };
 };
 start.editTable = (id, text, keepButton, g, code) => api('editMessageText', { chat_id: GROUP(), message_id: id, text, reply_markup: keepButton ? joinKb(g, code) : { inline_keyboard: [] } });
+async function invoiceLink(uid) { // لینک پرداخت ۲۹ ⭐ برای باز شدن داخل مینی‌اپ (openInvoice)
+  const pr = access.price(), r = await api('createInvoiceLink', { title: 'پرمیوم ' + access.days() + ' روزه', description: 'بازی با دوستان در منفی، فیسکوت و لودو برای ' + access.days() + ' روز (بدون تمدید خودکار)', payload: 'sub:' + uid + ':' + uid + ':' + pr, currency: 'XTR', prices: [{ label: 'پرمیوم', amount: pr }] });
+  return r && r.ok ? r.result : '';
+}
+start.isMember = isMember; start.groupLink = groupLink; start.invoiceLink = invoiceLink;
 start.info = info; start.verify = verifyInit; start.isBanned = isBanned; start.isMaint = id => maint && !isAdminId(id);
 module.exports = start;
