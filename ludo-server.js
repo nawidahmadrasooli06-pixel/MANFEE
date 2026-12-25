@@ -179,10 +179,10 @@ module.exports = function (io) {
     const R = () => rooms[so.data && so.data.code], tk = () => so.data && so.data.tok;
     const takeSeat = (r, k, name, token) => { const s = r.seats[k]; if (!s || !s.auto || !s.bot) return so.emit('err', 'این صندلی دیگر ربات نیست.'); r.seats[k] = mkSeat(name, token, so.id, so.uid); so.data = { code: r.code, tok: token }; step(r); };
     so.on('auth', () => { });
-    so.on('announce', async () => {
+    so.on('announce', () => io.guard(so, async () => {
       const r = R(); if (!r || tk() !== r.host || !io.tables) return so.emit('announced', { ok: false, msg: 'فقط میزبان می‌تواند میز را اعلام کند.' });
       so.emit('announced', await io.tables.announce('ld', r.code, r.host));
-    });
+    }));
     so.on('create', ({ name, token } = {}) => {
       let c; do c = [0, 1, 2, 3].map(() => L[Math.random() * 24 | 0]).join(''); while (rooms[c]);
       const r = rooms[c] = { code: c, host: token, seats: [null, null, null, null], phase: 'lobby', n: 4, pos: null, turn: -1, stage: 'roll', dice: 0, rollSeq: 0, mseq: 0, mv: null, mov: [], six: 0, winner: -1, rank: [], fin: [], wait: null, t: null, at: Date.now(), track: 1, playing: false, spec: new Set(), busy: 0 };
@@ -191,6 +191,7 @@ module.exports = function (io) {
     so.on('join', ({ code, name, token } = {}) => {
       const r = rooms[String(code || '').toUpperCase().trim()]; if (!r) return so.emit('err', 'اتاق پیدا نشد؛ کد را بررسی کن.');
       const i = seatOf(r, token); if (i >= 0) return back(so, r, i, token);
+      io.guard(so, () => {
       if (r.phase !== 'lobby') {
         const bl = r.seats.map((x, k) => x && x.auto && x.bot ? { k, n: x.name } : null).filter(Boolean);
         if (!bl.length) return so.emit('err', 'همهٔ صندلی‌ها آدم هستند و اتاق پر است.');
@@ -199,8 +200,9 @@ module.exports = function (io) {
       }
       const p = place(r); if (p === undefined) return so.emit('err', 'اتاق پر است.');
       r.seats[p] = mkSeat(name, token, so.id, so.uid); so.data = { code: r.code, tok: token }; send(r);
+      });
     });
-    so.on('take', ({ code, name, token, seat } = {}) => { const r = rooms[String(code || '').toUpperCase().trim()]; if (r && r.phase !== 'lobby') takeSeat(r, seat | 0, name, token); });
+    so.on('take', ({ code, name, token, seat } = {}) => { const r = rooms[String(code || '').toUpperCase().trim()]; if (r && r.phase !== 'lobby') io.guard(so, () => takeSeat(r, seat | 0, name, token)); });
     so.on('rejoin', ({ code, token } = {}) => { const r = rooms[String(code || '').toUpperCase().trim()], i = r ? seatOf(r, token) : -1; if (i < 0) return so.emit('gone'); back(so, r, i, token); });
     so.on('watch', ({ code } = {}) => { const r = rooms[String(code || '').toUpperCase().trim()]; if (!r) return so.emit('gone'); r.spec.add(so.id); so.data = { code: r.code, spec: true }; send(r); ids(r).forEach(id => { const o = nsp.sockets.get(id); if (o) o.emit('specJoin'); }); });
     so.on('sit', k => { const r = R(), i = r ? seatOf(r, tk()) : -1; k = k | 0; if (r && r.phase === 'lobby' && i >= 0 && act(r).includes(k) && !r.seats[k]) { r.seats[k] = r.seats[i]; r.seats[i] = null; send(r); } });
@@ -217,6 +219,11 @@ module.exports = function (io) {
     });
     so.on('start', o => {
       const r = R(); if (!r || r.phase !== 'lobby' || tk() !== r.host) return;
+      if (io.access && io.access.guardOn()) { // با دوستان بازی کردن (بیش از یک آدم) = همه باید پرمیوم داشته باشند؛ تمرین با ربات آزاد
+        const hum = r.seats.filter(x => x && !x.bot);
+        const bad = hum.length > 1 ? hum.filter(x => !io.access.can(x.uid != null ? x.uid : (nsp.sockets.get(x.sid) || {}).uid)) : [];
+        if (bad.length) return so.emit('premium', { price: io.access.price(), days: io.access.days(), start: true, names: bad.map(x => x.name) });
+      }
       if (!act(r).every(i => r.seats[i] && r.seats[i].on) && !(o && o.bots)) return so.emit('err', 'هنوز همهٔ صندلی‌ها پر نشده‌اند.');
       startGame(r);
     });
