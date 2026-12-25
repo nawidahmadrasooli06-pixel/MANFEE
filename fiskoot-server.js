@@ -20,7 +20,7 @@ module.exports = function (io) {
   const actor = r => r.phase == 'pick' ? r.pick.turn : r.phase == 'trump' ? r.hk : r.phase == 'play' ? r.turn : -1;
   const view = (r, i, sp) => ({
     code: r.code, ph: r.phase, me: i, host: !sp && r.seats[i].token === r.host, hostName: (r.seats.find(x => x && x.token === r.host) || {}).name || '', spec: r.spec.size, isSpec: !!sp, low: r.aceLow,
-    seats: r.seats.map((s, k) => s && { n: s.name, b: s.bot, on: s.on, k: r.hands[k].length }),
+    seats: r.seats.map((s, k) => s && { n: s.name, b: s.bot, on: s.on, v: io.badge && !s.bot ? io.badge(s.uid != null ? s.uid : (nsp.sockets.get(s.sid) || {}).uid) : 0, k: r.hands[k].length }),
     hand: (sp || r.phase == 'cut' || r.phase == 'shuf' || r.phase == 'rdy') ? [] : r.hands[i], sty: r.sty | 0, rp: r.phase == 'over' ? (r.rec || []) : null, tr: r.trump, hk: r.hk, dl: r.dl, turn: r.phase == 'play' ? r.turn : -1,
     trick: r.trick, w: r.phase == 'tr' ? winner(r.trick, r.trump) : -1, last: r.last, tw: r.tw, sc: r.sc,
     pk: r.pick && { f: r.pick.f, t: r.pick.turn }, look: r.look, track: r.track, playing: !!r.playing, paused: !!r.paused, res: r.res, wait: r.wait, cnt: r.cnt,
@@ -125,36 +125,44 @@ module.exports = function (io) {
     step(r);
   }
   const place = r => [0, 2, 1, 3].find(i => !r.seats[i]);
-  const mkSeat = (name, token, sid) => ({ name: String(name || 'بازیکن').slice(0, 14), token, sid, bot: false, on: true });
+  const mkSeat = (name, token, sid, uid) => ({ name: String(name || 'بازیکن').slice(0, 14), token, sid, bot: false, on: true, uid: uid == null ? null : uid });
+  const uidOf = s => s.uid != null ? s.uid : (nsp.sockets.get(s.sid) || {}).uid;
   const back = (so, r, i, tok) => { const s = r.seats[i]; s.sid = so.id; s.on = true; if (s.rep) { s.bot = false; s.rep = false; } so.data = { code: r.code, tok }; step(r); };
   nsp.on('connection', so => {
     const R = () => rooms[so.data && so.data.code], tk = () => so.data && so.data.tok;
-    const takeSeat = (r, k, name, token) => { const s = r.seats[k]; if (!s || !s.auto || !s.bot) return so.emit('err', 'این صندلی دیگر ربات نیست؛ دوباره امتحان کن.'); r.seats[k] = mkSeat(name, token, so.id); so.data = { code: r.code, tok: token }; step(r); };
+    const takeSeat = (r, k, name, token) => { const s = r.seats[k]; if (!s || !s.auto || !s.bot) return so.emit('err', 'این صندلی دیگر ربات نیست؛ دوباره امتحان کن.'); r.seats[k] = mkSeat(name, token, so.id, so.uid); so.data = { code: r.code, tok: token }; step(r); };
     so.on('create', ({ name, token, look } = {}) => {
       let c; do c = [0, 1, 2, 3].map(() => L[Math.random() * 24 | 0]).join(''); while (rooms[c]);
-      const r = rooms[c] = { code: c, host: token, seats: [mkSeat(name, token, so.id), null, null, null], phase: 'lobby', aceLow: false, sc: [0, 0], hk: -1, dl: -1, trump: null, hands: [[], [], [], []], trick: [], last: null, tw: [0, 0], turn: -1, pick: null, res: null, wait: null, cnt: 0, t: null, at: Date.now(), look: cleanLook(look), track: 1, playing: false, paused: false, spec: new Set() };
+      const r = rooms[c] = { code: c, host: token, seats: [mkSeat(name, token, so.id, so.uid), null, null, null], phase: 'lobby', aceLow: false, sc: [0, 0], hk: -1, dl: -1, trump: null, hands: [[], [], [], []], trick: [], last: null, tw: [0, 0], turn: -1, pick: null, res: null, wait: null, cnt: 0, t: null, at: Date.now(), look: cleanLook(look), track: 1, playing: false, paused: false, spec: new Set() };
       so.data = { code: c, tok: token }; send(r);
     });
-    so.on('announce', async () => {
+    so.on('announce', () => io.guard(so, async () => {
       const r = R(); if (!r || tk() !== r.host || !io.tables) return so.emit('announced', { ok: false, msg: 'فقط میزبان می‌تواند میز را اعلام کند.' });
       so.emit('announced', await io.tables.announce('fk', r.code, r.host));
-    });
+    }));
     so.on('join', ({ code, name, token } = {}) => {
       const r = rooms[String(code || '').toUpperCase().trim()]; if (!r) return so.emit('err', 'اتاق پیدا نشد؛ کد را بررسی کن.');
       const i = seatOf(r, token); if (i >= 0) return back(so, r, i, token);
+      io.guard(so, () => {
       if (r.phase != 'lobby') { const bl = r.seats.map((x, k) => x && x.auto && x.bot ? { k, n: x.name } : null).filter(Boolean); if (!bl.length) return so.emit('err', 'همهٔ صندلی‌ها آدم هستند و اتاق پر است.'); if (bl.length == 1) return takeSeat(r, bl[0].k, name, token); return so.emit('pick', { code: r.code, list: bl }); }
       const p = place(r); if (p === undefined) return so.emit('err', 'اتاق پر است.');
-      r.seats[p] = mkSeat(name, token, so.id); so.data = { code: r.code, tok: token }; send(r);
+      r.seats[p] = mkSeat(name, token, so.id, so.uid); so.data = { code: r.code, tok: token }; send(r);
+      });
     });
     so.on('rejoin', ({ code, token } = {}) => {
       const r = rooms[String(code || '').toUpperCase().trim()], i = r ? seatOf(r, token) : -1;
       if (i < 0) return so.emit('gone'); back(so, r, i, token);
     });
-    so.on('take', ({ code, name, token, seat } = {}) => { const r = rooms[String(code || '').toUpperCase().trim()]; if (r && r.phase != 'lobby') takeSeat(r, seat | 0, name, token); });
+    so.on('take', ({ code, name, token, seat } = {}) => { const r = rooms[String(code || '').toUpperCase().trim()]; if (r && r.phase != 'lobby') io.guard(so, () => takeSeat(r, seat | 0, name, token)); });
     so.on('sit', k => { const r = R(), i = r ? seatOf(r, tk()) : -1; k = k | 0; if (r && r.phase == 'lobby' && i >= 0 && k >= 0 && k < 4 && !r.seats[k]) { r.seats[k] = r.seats[i]; r.seats[i] = null; send(r); } });
     so.on('cfg', o => { const r = R(); if (r && r.phase == 'lobby' && tk() === r.host) { r.aceLow = !!(o && o.low); send(r); } });
     so.on('start', o => {
       const r = R(); if (!r || r.phase != 'lobby' || tk() !== r.host) return;
+      if (io.access && io.access.guardOn()) { // با دوستان بازی کردن (بیش از یک آدم) = همه باید پرمیوم داشته باشند؛ تمرین با ربات آزاد
+        const hum = r.seats.filter(x => x && !x.bot);
+        const bad = hum.length > 1 ? hum.filter(x => !io.access.can(uidOf(x))) : [];
+        if (bad.length) return so.emit('premium', { price: io.access.price(), days: io.access.days(), start: true, names: bad.map(x => x.name) });
+      }
       if (!r.seats.every(x => x && x.on) && !(o && o.bots)) return so.emit('err', 'هنوز همهٔ صندلی‌ها پر نشده‌اند.');
       let n = 0; for (let i = 0; i < 4; i++) if (!r.seats[i]) r.seats[i] = { name: BOTS[n++], token: null, sid: null, bot: true, auto: true, on: true };
       r.sc = [0, 0]; r.phase = 'count'; r.cnt = 3; r.pick = { deck: mk(r.aceLow), f: [], turn: 0 }; step(r);
