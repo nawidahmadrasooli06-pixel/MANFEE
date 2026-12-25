@@ -87,7 +87,7 @@ class Room {
       }
     }
     const hostSeat = this.seats.find(x => x && x.token === this.host); const hostName = hostSeat ? hostSeat.name : '';
-    const seats = this.seats.map((s, i) => s ? { name: s.name, bot: !!s.bot, on: !!s.sid, off: !!g && !s.bot && !s.sid && !g.bot[i], sub: !!g && !s.bot && g.bot[i] } : null);
+    const seats = this.seats.map((s, i) => s ? { name: s.name, bot: !!s.bot, vip: this.io.badge && s.sid ? this.io.badge((this.io.sockets.sockets.get(s.sid) || {}).uid) : 0, on: !!s.sid, off: !!g && !s.bot && !s.sid && !g.bot[i], sub: !!g && !s.bot && g.bot[i] } : null);
     const away = g ? seats.map((x, i) => x && x.off ? { i, name: x.name } : null).filter(Boolean) : [];
     this.seats.forEach((s, i) => {
       if (s && s.sid) this.io.to(s.sid).emit('state', {
