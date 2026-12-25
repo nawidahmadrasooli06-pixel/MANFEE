@@ -607,7 +607,7 @@
     g('olC').onclick = () => copy('@cactuc580', () => { g('olC').textContent = '✅ کپی شد'; setTimeout(() => { g('olC').textContent = '📋 کپی کردن'; }, 1500); });
     try { sk.disconnect(); } catch (e) { }
   };
-  fetch('/api/gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d }) }).then(r => r.json()).then(j => { if (j && j.locked) lock(j.why); }).catch(() => { });
-  const hook = () => { try { if (typeof sk !== 'undefined') { const hi = () => sk.emit('hello', d); sk.on('locked', lock); sk.on('connect', hi); if (sk.connected) hi(); } } catch (e) { } };
+  fetch('/api/gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d }) }).then(r => r.json()).then(j => { if (j && j.locked) j.why === 'join' ? PREM.join(j.link) : lock(j.why); }).catch(() => { });
+  const hook = () => { try { if (typeof sk !== 'undefined') { const hi = () => sk.emit('hello', d); sk.on('locked', (w, l) => w === 'join' ? PREM.join(l) : lock(w)); sk.on('connect', hi); if (sk.connected) hi(); } } catch (e) { } };
   if (document.readyState === 'complete') hook(); else window.addEventListener('load', hook);
 })();
