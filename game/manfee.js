@@ -129,7 +129,13 @@ class Game {
   }
   mir(s, a) {
     if (this.phase != 'mir' || s != this.dealer) return;
-    a == 'swap' ? this.swap() : a == 'swapN' ? this.swap(true) : this.go();
+    a == 'swap' ? this.swap() : a == 'swapN' ? this.swap(true) : a == 'okN' ? this.okN() : this.go();
+  }
+  // «قبول + نگیروم»: بدون چرخش، با همان امتیازدهی نگیروم
+  okN() {
+    this.ngi = true;
+    this.note = this.names[this.dealer] + ' قبول کرد — ⚠️ نگیروم!';
+    this.go();
   }
   // When the dealer (mir) rotates, one trick moves from the dealer's team to the other team (total stays 13).
   // Taken from the dealer's own claim; if that is 0, from his partner's claim. Returns null if both are 0.
